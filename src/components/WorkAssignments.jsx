@@ -167,7 +167,8 @@ export default function WorkAssignments() {
   const [contractorLoadFailed, setContractorLoadFailed] = useState(false);
   const canViewAssignments =
     hasPermission(currentUser || session, "viewAssignments") || hasPermission(currentUser || session, "manageAssignments");
-  const canEditAssignments = hasPermission(currentUser || session, "manageAssignments") && !contractorLoadFailed;
+  const canManageAssignments = hasPermission(currentUser || session, "manageAssignments");
+  const canEditAssignments = canManageAssignments && !contractorLoadFailed;
 
   const [weekAnchor, setWeekAnchor] = useState(() => formatLocalDate(new Date()));
   const [employees, setEmployees] = useState([]);
@@ -366,7 +367,7 @@ export default function WorkAssignments() {
   }, [employees, employeeOrder, weekSortMap]);
 
   const visibleAssignmentEmployees = useMemo(() => {
-    if (canEditAssignments) return orderedEmployees;
+    if (canManageAssignments) return orderedEmployees;
 
     const currentEmployeeId = currentUser?.id || session?.id;
     if (!currentEmployeeId) return [];
@@ -374,7 +375,7 @@ export default function WorkAssignments() {
     return orderedEmployees.filter(
       (employee) => String(employee.id) === String(currentEmployeeId)
     );
-  }, [canEditAssignments, orderedEmployees, currentUser?.id, session?.id]);
+  }, [canManageAssignments, orderedEmployees, currentUser?.id, session?.id]);
 
   useEffect(() => {
     async function fetchEmployeesForAssignments() {

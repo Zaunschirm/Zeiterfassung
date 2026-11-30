@@ -33,7 +33,12 @@ const writes = () => calls.filter(({ options }) => ["POST", "DELETE", "PATCH"].i
 describe("contractor planning authorization and isolation", () => {
   it("requires a signed session", async () => { expect((await request({ token: false })).statusCode).toBe(401); expect(calls).toHaveLength(0); });
   it("checks current permissions instead of trusting the token role", async () => { actor.role = "mitarbeiter"; expect((await request()).statusCode).toBe(403); expect(writes()).toHaveLength(0); });
-  it("rejects disabled accounts", async () => { actor.disabled = true; expect((await request()).statusCode).toBe(403); });
+  it("rejects disabled non-admin accounts", async () => { actor.role = "teamleiter"; actor.disabled = true; expect((await request()).statusCode).toBe(403); });
+  it("allows roster-excluded admins consistently with the existing login", async () => {
+    actor.active = false; actor.disabled = true;
+    expect((await request({ method: "GET" })).statusCode).toBe(200);
+    expect((await request()).statusCode).toBe(200);
+  });
   it("rejects employees who are not contractors", async () => { contractor = false; expect((await request()).statusCode).toBe(400); expect(writes()).toHaveLength(0); });
   it("preserves month locks", async () => { locked = true; expect((await request()).statusCode).toBe(409); expect(writes()).toHaveLength(0); });
   it("does not overwrite occupied days", async () => { occupied = true; expect((await request()).statusCode).toBe(409); expect(writes()).toHaveLength(0); });
