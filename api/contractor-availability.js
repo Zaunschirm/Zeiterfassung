@@ -9,7 +9,9 @@ export default async function handler(req, res) {
   try {
     const users = await supabaseFetch(`employees?id=eq.${encodeURIComponent(session.id)}&select=id,role,permissions,active,disabled`);
     const actor = users?.[0];
-    if (!actor || actor.active === false || actor.disabled === true) return json(req, res, 403, { error: "Kein Zugriff." });
+    // Match app-session: admin accounts can be excluded from the employee roster.
+    // Use the freshly loaded database role, never the role supplied by the client.
+    if (!actor || (actor.role !== "admin" && (actor.active === false || actor.disabled === true))) return json(req, res, 403, { error: "Kein Zugriff." });
     const canManage = hasPermission(actor, "manageAssignments");
     const ownFilter = canManage || hasPermission(actor, "viewAssignments") ? "" : `&employee_id=eq.${encodeURIComponent(actor.id)}`;
     if (req.method === "GET") {
