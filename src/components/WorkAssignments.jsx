@@ -96,15 +96,16 @@ function getDayStatus(dateStr) {
 
 
 function getTimeOffKind(row) {
-  return getTimeEntryAbsenceType(row);
+  return row?.planning_only ? "nicht_da" : getTimeEntryAbsenceType(row);
 }
 
 function isRelevantTimeOff(row) {
   const kind = getTimeOffKind(row);
-  return kind === "krank" || kind === "urlaub" || kind === "za" || kind === "schule";
+  return kind === "nicht_da" || kind === "krank" || kind === "urlaub" || kind === "za" || kind === "schule";
 }
 
 function timeOffLabel(kind) {
+  if (kind === "nicht_da") return "Nicht da";
   if (kind === "krank") return "Krank";
   if (kind === "urlaub") return "Urlaub";
   if (kind === "za") return "ZA";
@@ -163,9 +164,10 @@ function employeeDefaultSort(a, b) {
 export default function WorkAssignments() {
   const session = getSession()?.user || null;
   const [currentUser, setCurrentUser] = useState(session);
+  const [contractorLoadFailed, setContractorLoadFailed] = useState(false);
   const canViewAssignments =
     hasPermission(currentUser || session, "viewAssignments") || hasPermission(currentUser || session, "manageAssignments");
-  const canEditAssignments = hasPermission(currentUser || session, "manageAssignments");
+  const canEditAssignments = hasPermission(currentUser || session, "manageAssignments") && !contractorLoadFailed;
 
   const [weekAnchor, setWeekAnchor] = useState(() => formatLocalDate(new Date()));
   const [employees, setEmployees] = useState([]);
@@ -180,6 +182,8 @@ export default function WorkAssignments() {
   const [schoolBlockMessage, setSchoolBlockMessage] = useState("");
   const [assignments, setAssignments] = useState([]);
   const [timeOffRows, setTimeOffRows] = useState([]);
+  const [contractorRows, setContractorRows] = useState([]);
+  const [contractorIds, setContractorIds] = useState([]);
   const [employeeOrder, setEmployeeOrder] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState("");
@@ -311,7 +315,7 @@ export default function WorkAssignments() {
   const timeOffMap = useMemo(() => {
     const map = new Map();
 
-    for (const row of timeOffRows) {
+    for (const row of [...timeOffRows, ...contractorRows]) {
       const dateStr = String(row.work_date || "").slice(0, 10);
       if (!dateStr) continue;
       const key = `${row.employee_id}__${dateStr}`;
@@ -320,7 +324,7 @@ export default function WorkAssignments() {
     }
 
     return map;
-  }, [timeOffRows]);
+  }, [timeOffRows, contractorRows]);
 
   const weekSortMap = useMemo(() => {
     const map = new Map();
@@ -463,12 +467,25 @@ export default function WorkAssignments() {
     bootstrap();
   }, []);
 
+  async function contractorRequest(url, options = {}) {
+    const response = await fetch(url, {
+      ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.gateToken || ""}` },
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Planungsstatus konnte nicht geladen werden.");
+    return data;
+  }
+
+  function loadContractorAvailability(from, to) {
+    return contractorRequest(`/api/contractor-availability?from=${from}&to=${to}`);
+  }
+
   async function loadAssignments() {
     setLoading(true);
     setError("");
 
     try {
-      const [assignmentsRes, timeOffRes] = await Promise.all([
+      const [assignmentsRes, timeOffRes, contractorRes] = await Promise.all([
         supabase
           .from("work_assignments")
           .select(`
@@ -506,8 +523,17 @@ export default function WorkAssignments() {
           }
           return { data: [], error: lastError };
         })(),
+        loadContractorAvailability(weekDateStrings[0], weekDateStrings[weekDateStrings.length - 1])
+          .catch((error) => ({ error })),
       ]);
 
+      setContractorLoadFailed(!!contractorRes.error);
+      if (contractorRes.error) setError(`Status „Nicht da“ konnte nicht geladen werden. ${contractorRes.error.message} Die Planung ist bis dahin schreibgeschützt.`);
+      setContractorIds((contractorRes.contractors || []).map((row) => String(row.employee_id)));
+      setContractorRows((contractorRes.rows || []).map((row) => ({
+        id: `contractor-${row.employee_id}-${row.unavailable_date}`, employee_id: row.employee_id,
+        work_date: row.unavailable_date, planning_only: true,
+      })));
       if (assignmentsRes.error) throw assignmentsRes.error;
       if (timeOffRes.error) throw timeOffRes.error;
 
@@ -517,6 +543,7 @@ export default function WorkAssignments() {
       console.error("[WorkAssignments] load error:", e);
       setAssignments([]);
       setTimeOffRows([]);
+      setContractorRows([]);
       setError("Arbeitseinteilung konnte nicht geladen werden.");
     } finally {
       setLoading(false);
@@ -640,8 +667,8 @@ export default function WorkAssignments() {
     }
 
     const existingTimeOff = getTimeOffRows(employeeId, dateStr);
-    if (existingTimeOff.some((row) => ["urlaub", "krank", "za", "schule"].includes(getTimeOffKind(row)))) {
-      alert("An diesem Tag ist bereits Urlaub/Krank/ZA/Schule eingetragen. Die Einteilung wird nicht überschrieben.");
+    if (existingTimeOff.some(isRelevantTimeOff)) {
+      alert("An diesem Tag ist bereits eine Abwesenheit oder „Nicht da“ eingetragen. Die Einteilung wird nicht überschrieben.");
       return;
     }
 
@@ -726,6 +753,10 @@ export default function WorkAssignments() {
   async function onCellClick(employeeId, dateStr) {
     if (!canEditAssignments) return;
 
+    if (selectedPlanMode === "nicht_da") {
+      await setContractorUnavailable(employeeId, dateStr, true);
+      return;
+    }
     if (selectedPlanMode === "krank" || selectedPlanMode === "urlaub" || selectedPlanMode === "schule" || selectedPlanMode === "za") {
       await addAbsenceToCell(employeeId, dateStr, selectedPlanMode);
       return;
@@ -901,6 +932,32 @@ export default function WorkAssignments() {
     );
   }
 
+  async function setContractorUnavailable(employeeId, dateStr, unavailable) {
+    if (!canEditAssignments) return;
+    if (unavailable && getDayStatus(dateStr).isHoliday) {
+      alert("Dieser Tag ist bereits als Feiertag gekennzeichnet.");
+      return;
+    }
+    if (!contractorIds.includes(String(employeeId))) {
+      alert("Nicht da ist nur für Selbstständige verfügbar.");
+      return;
+    }
+    if (!unavailable && !window.confirm("Nicht da aus der Arbeitseinteilung entfernen?")) return;
+    try {
+      setBusyKey(`delete-nicht_da-contractor-${employeeId}-${dateStr}`);
+      await ensureMonthUnlocked(supabase, dateStr);
+      await contractorRequest("/api/contractor-availability", {
+        method: "POST", body: JSON.stringify({ employee_id: Number(employeeId), date: dateStr, unavailable }),
+      });
+      await markAssignmentChanged(employeeId, dateStr);
+      await loadAssignments();
+    } catch (error) {
+      alert(error?.message || "Planungsstatus konnte nicht gespeichert werden.");
+    } finally {
+      setBusyKey("");
+    }
+  }
+
   async function addAbsenceToCell(employeeId, dateStr, kind) {
     if (!canEditAssignments) return;
 
@@ -916,7 +973,7 @@ export default function WorkAssignments() {
     const employee = employees.find((emp) => String(emp.id) === String(employeeId));
     const existingTimeOff = getTimeOffRows(employeeId, dateStr);
     if (existingTimeOff.length > 0) {
-      alert("An diesem Tag ist bereits Urlaub/Krank/ZA/Schule eingetragen.");
+      alert("An diesem Tag ist bereits eine Abwesenheit oder „Nicht da“ eingetragen.");
       return;
     }
 
@@ -1090,6 +1147,10 @@ export default function WorkAssignments() {
           .map((row) => String(row.work_date || "").slice(0, 10))
       );
 
+      const contractorAvailability = await loadContractorAvailability(schoolDates[0], schoolDates[schoolDates.length - 1]);
+      for (const row of contractorAvailability.rows || []) {
+        if (String(row.employee_id) === String(employeeId)) occupiedDates.add(row.unavailable_date);
+      }
       const datesToInsert = schoolDates.filter((dateStr) => !occupiedDates.has(dateStr));
 
       if (schoolBlockReplaceProjects) {
@@ -1156,6 +1217,10 @@ export default function WorkAssignments() {
   async function deleteAbsenceEntry(row) {
     if (!canEditAssignments || !row?.id) return;
 
+    if (row.planning_only) {
+      await setContractorUnavailable(row.employee_id, row.work_date, false);
+      return;
+    }
     const kind = getTimeOffKind(row);
     if (!isRelevantTimeOff(row)) return;
 
@@ -1255,7 +1320,7 @@ export default function WorkAssignments() {
             <div className="month-card-title">Abwesenheit</div>
             <div className="help">Krank, Urlaub, ZA oder Schule auswählen und danach unten in die gewünschte Zelle klicken.</div>
           </div>
-          {selectedPlanMode === "krank" || selectedPlanMode === "urlaub" || selectedPlanMode === "schule" || selectedPlanMode === "za" ? <span className="badge">{`${timeOffLabel(selectedPlanMode)} aktiv`}</span> : null}
+          {selectedPlanMode === "krank" || selectedPlanMode === "urlaub" || selectedPlanMode === "schule" || selectedPlanMode === "za" || selectedPlanMode === "nicht_da" ? <span className="badge">{`${timeOffLabel(selectedPlanMode)} aktiv`}</span> : null}
         </div>
 
         <div className="workassign-absence-tools" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
@@ -1292,6 +1357,13 @@ export default function WorkAssignments() {
           >
             Schule
           </button>
+          <button
+            type="button"
+            className={`hbz-chip ${selectedPlanMode === "nicht_da" ? "active" : ""}`}
+            aria-pressed={selectedPlanMode === "nicht_da"}
+            onClick={() => { setSelectedPlanMode("nicht_da"); setSelectedProjectId(""); if (projectRef.current) projectRef.current.value = ""; }}
+            title="Nur für Selbstständige: Planungsstatus ohne Stundenbuchung"
+          >Nicht da (Selbstständige)</button>
           <button
             type="button"
             className="hbz-btn"
@@ -1431,7 +1503,7 @@ export default function WorkAssignments() {
                     <div className="workassign-compact-projects">
                       {status.isHoliday ? (
                         <span className="workassign-day-note holiday">Feiertag: {status.holidayName}</span>
-                      ) : status.shortWeekFriday && projectsForDay.length === 0 ? (
+                      ) : status.shortWeekFriday && projectsForDay.length === 0 && timeOffForDay.length === 0 ? (
                         <span className="workassign-day-note short-free">Kurzwoche frei / überschreibbar</span>
                       ) : projectsForDay.length === 0 && timeOffForDay.length === 0 ? (
                         <span className="workassign-compact-empty">frei / keine Einteilung</span>
@@ -1525,6 +1597,7 @@ export default function WorkAssignments() {
                           <span className="workassign-employee-name">
                             {employee.name}
                           </span>
+                          {contractorIds.includes(String(employee.id)) ? <span className="badge">Selbstständig</span> : null}
                           {normalizeRole(employee.role) === "teamleiter" ? (
                             <span className="badge">Teamleiter</span>
                           ) : null}
