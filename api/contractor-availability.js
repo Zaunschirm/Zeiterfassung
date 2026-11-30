@@ -32,7 +32,7 @@ export default async function handler(req, res) {
       supabaseFetch(`contractor_profiles?employee_id=eq.${id}&select=employee_id`),
       supabaseFetch(`month_locks?year_month=eq.${date.slice(0,7)}&select=locked`),
     ]);
-    if (!contractors?.length) return json(req, res, 400, { error: "Nicht da ist nur für Selbstständige verfügbar." });
+    if (!contractors?.length) return json(req, res, 400, { error: "Dieser Status ist für diese Person nicht freigeschaltet." });
     if (locks?.some(row => row.locked)) return json(req, res, 409, { error: "Dieser Monat ist gesperrt." });
     if (body.unavailable) {
       const [assignments, times] = await Promise.all([

@@ -940,7 +940,7 @@ export default function WorkAssignments() {
       return;
     }
     if (!contractorIds.includes(String(employeeId))) {
-      alert("Nicht da ist nur für Selbstständige verfügbar.");
+      alert("Dieser Status ist für diese Person nicht freigeschaltet.");
       return;
     }
     if (!unavailable && !window.confirm("Nicht da aus der Arbeitseinteilung entfernen?")) return;
@@ -1363,8 +1363,8 @@ export default function WorkAssignments() {
             className={`hbz-chip ${selectedPlanMode === "nicht_da" ? "active" : ""}`}
             aria-pressed={selectedPlanMode === "nicht_da"}
             onClick={() => { setSelectedPlanMode("nicht_da"); setSelectedProjectId(""); if (projectRef.current) projectRef.current.value = ""; }}
-            title="Nur für Selbstständige: Planungsstatus ohne Stundenbuchung"
-          >Nicht da (Selbstständige)</button>
+            title="Nicht da auswählen und danach auf den gewünschten Tag klicken"
+          >Nicht da</button>
           <button
             type="button"
             className="hbz-btn"
@@ -1598,7 +1598,6 @@ export default function WorkAssignments() {
                           <span className="workassign-employee-name">
                             {employee.name}
                           </span>
-                          {contractorIds.includes(String(employee.id)) ? <span className="badge">Selbstständig</span> : null}
                           {normalizeRole(employee.role) === "teamleiter" ? (
                             <span className="badge">Teamleiter</span>
                           ) : null}
