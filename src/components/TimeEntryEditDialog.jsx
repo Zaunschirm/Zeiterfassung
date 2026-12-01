@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 
 const minutesFromTime = (value) => {
   const [hours, minutes] = String(value || "0:0")
@@ -14,9 +14,22 @@ export default function TimeEntryEditDialog({
   projects = [],
   craneHourOptions = [],
   weatherOptions = [],
+  variant = "daily",
   onCancel,
   onSave,
 }) {
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    if (!entry || !editState) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector("select")?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [entry?.id]);
   const totals = useMemo(() => {
     if (!editState) return { hours: 0, overtime: 0 };
     const start = minutesFromTime(editState.from_hm);
@@ -36,11 +49,21 @@ export default function TimeEntryEditDialog({
   return (
     <div className="time-edit-backdrop" role="presentation" onMouseDown={onCancel}>
       <section
+        ref={dialogRef}
         className="time-edit-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="time-edit-title"
         onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") { event.preventDefault(); onCancel(); }
+          if (event.key !== "Tab") return;
+          const controls = Array.from(dialogRef.current.querySelectorAll("button, input, select, textarea"))
+            .filter((element) => !element.disabled);
+          const first = controls[0], last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }}
       >
         <header className="time-edit-head">
           <div>
@@ -57,7 +80,7 @@ export default function TimeEntryEditDialog({
               <option value="">— ohne Projekt —</option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
-                  {project.code ? `${project.code} · ${project.name}` : project.name}
+                  {`${project.code || project.cost_center ? `${project.code || project.cost_center} · ` : ""}${project.name}${project.active === false ? " (inaktiv)" : ""}`}
                 </option>
               ))}
             </select>
@@ -68,19 +91,19 @@ export default function TimeEntryEditDialog({
             <div className="time-edit-field"><label className="hbz-label">Ende</label><input type="time" className="hbz-input" value={editState.to_hm} onChange={(event) => update("to_hm", event.target.value)} /></div>
             <div className="time-edit-field"><label className="hbz-label">Pause (min)</label><input type="number" min="0" step="5" className="hbz-input" value={editState.break_min} onChange={(event) => update("break_min", event.target.value)} /></div>
             <div className="time-edit-field"><label className="hbz-label">Fahrzeit (min)</label><input type="number" min="0" step="5" className="hbz-input" value={editState.travel_minutes ?? 0} onChange={(event) => update("travel_minutes", event.target.value)} /></div>
-            <div className="time-edit-field"><label className="hbz-label">Kran (h)</label><select className="hbz-input" value={editState.crane_hours ?? 0} onChange={(event) => update("crane_hours", event.target.value)}><option value="0">—</option>{craneHourOptions.map((hours) => <option key={hours} value={hours}>{hours} h</option>)}</select></div>
-            <div className="time-edit-field"><label className="hbz-label">Privat-PKW (km)</label><input type="number" min="0" step="0.5" className="hbz-input" value={editState.private_pkw_km ?? 0} onChange={(event) => update("private_pkw_km", event.target.value)} /></div>
-            <div className="time-edit-field"><label className="hbz-label">ZA-Stunden</label><input type="number" min="0" step="0.25" className="hbz-input" value={editState.za_hours ?? 0} onChange={(event) => update("za_hours", event.target.value)} /></div>
-            <div className="time-edit-field"><label className="hbz-label">Schlechtwetter</label><button type="button" className={`hbz-chip time-edit-toggle${editState.bad_weather ? " active" : ""}`} onClick={() => update("bad_weather", !editState.bad_weather)}>{editState.bad_weather ? "Aktiv" : "Nein"}</button></div>
+            {variant !== "monthly" && <div className="time-edit-field"><label className="hbz-label">Kran (h)</label><select className="hbz-input" value={editState.crane_hours ?? 0} onChange={(event) => update("crane_hours", event.target.value)}><option value="0">—</option>{craneHourOptions.map((hours) => <option key={hours} value={hours}>{hours} h</option>)}</select></div>}
+            <div className="time-edit-field"><label className="hbz-label">Privat-PKW (km)</label><input type="number" min="0" step={variant === "monthly" ? "0.1" : "0.5"} className="hbz-input" value={editState.private_pkw_km ?? 0} onChange={(event) => update("private_pkw_km", event.target.value)} /></div>
+            {variant !== "monthly" && <><div className="time-edit-field"><label className="hbz-label">ZA-Stunden</label><input type="number" min="0" step="0.25" className="hbz-input" value={editState.za_hours ?? 0} onChange={(event) => update("za_hours", event.target.value)} /></div>
+            <div className="time-edit-field"><label className="hbz-label">Schlechtwetter</label><button type="button" className={`hbz-chip time-edit-toggle${editState.bad_weather ? " active" : ""}`} onClick={() => update("bad_weather", !editState.bad_weather)}>{editState.bad_weather ? "Aktiv" : "Nein"}</button></div></>}
           </div>
 
-          <div className="time-edit-field time-edit-wide">
+          {variant !== "monthly" && <div className="time-edit-field time-edit-wide">
             <label className="hbz-label">Wetter</label>
             <select className="hbz-input" value={editState.weather_manual || "Automatisch"} onChange={(event) => update("weather_manual", event.target.value === "Automatisch" ? "" : event.target.value)}>
               {weatherOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
-          </div>
-          <div className="time-edit-field time-edit-wide"><label className="hbz-label">Notiz / Tätigkeit</label><textarea className="hbz-textarea" rows="3" value={editState.note} onChange={(event) => update("note", event.target.value)} /></div>
+          </div>}
+          <div className="time-edit-field time-edit-wide"><label className="hbz-label">Notiz / Tätigkeit</label><textarea className="hbz-textarea" rows="4" value={editState.note} onChange={(event) => update("note", event.target.value)} /></div>
         </div>
 
         <footer className="time-edit-foot">
@@ -97,6 +120,8 @@ export default function TimeEntryEditDialog({
           .time-edit-close { width: 36px; height: 36px; flex: 0 0 auto; border: 1px solid #ddcbb9; border-radius: 50%; background: #f7ede2; color: #5a3a23; font-size: 22px; cursor: pointer; }
           .time-edit-body { padding: 15px 16px; overflow-y: auto; }
           .time-edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+          .time-edit-field .hbz-input, .time-edit-field .hbz-textarea { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; border-radius: 8px; }
+          .time-edit-field .hbz-textarea { resize: vertical; }
           .time-edit-field { min-width: 0; margin-bottom: 12px; }
           .time-edit-toggle { width: 100%; min-height: 42px; border-radius: 8px; }
           .time-edit-foot { padding: 11px 16px 15px; border-top: 1px solid #eadfd3; background: #fffdf9; }
