@@ -294,24 +294,10 @@ export function calcBuakSollHoursForYear(year) {
 
   if (!y) return 0;
   if (!BUAK_WEEK_TYPES[y]) return 0;
-  // Ab 2027 nur die tatsächlichen Kalendertage des Jahres summieren.
-  // Historische 2026-Auswertungen behalten ihren bisherigen Wert.
-  if (y !== 2026) {
-    return Array.from({ length: 12 }, (_, month) =>
-      calcBuakSollHoursForMonth(`${y}-${pad2(month + 1)}`)
-    ).reduce((sum, hours) => sum + hours, 0);
-  }
-
-  let soll = 0;
-
-  for (let wk = 1; wk <= 53; wk++) {
-    const t = BUAK_WEEK_TYPES_2026[wk];
-
-    if (t === "K") soll += 36;
-    else if (t === "L") soll += 42;
-  }
-
-  return soll;
+  // Kalenderjahr: Randwochen nur mit ihren Tagen innerhalb des Jahres zählen.
+  return Array.from({ length: 12 }, (_, month) =>
+    calcBuakSollHoursForMonth(`${y}-${pad2(month + 1)}`)
+  ).reduce((sum, hours) => sum + hours, 0);
 }
 // ---------------- Frei einstellbare Arbeitszeitmodelle ----------------
 // Speichern in employees.work_time_model (buak | verwaltung | individuell)

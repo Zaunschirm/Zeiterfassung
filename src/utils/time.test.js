@@ -13,6 +13,11 @@ import {
 } from "./time.js";
 
 describe("BUAK time model", () => {
+  it("counts only calendar-year days in the 2026 annual total", () => {
+    expect(calcBuakSollHoursForYear(2026)).toBe(2031);
+    expect(calcBuakSollHoursForYear(2026)).toBe(calcEmployeeSollHoursForRange({ work_time_model: "buak" }, "2026-01-01", "2026-12-31"));
+    expect(calcBuakSollHoursForYear(2028)).toBe(0);
+  });
   it("matches all 52 official 2027 weeks including holiday-related exceptions", () => {
     const shortWeeks = new Set([1,2,4,6,8,10,12,14,16,18,21,23,25,27,29,31,33,35,37,39,41,43,45,47,48,50]);
     for (let week = 1; week <= 52; week++) {
