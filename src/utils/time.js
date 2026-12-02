@@ -86,7 +86,7 @@ export function isHoliday(dateStr) {
   return !!getHolidayName(dateStr);
 }
 
-// ---------------- BUAK Kalender 2026 (Kurz/Lang) ----------------
+// ---------------- BUAK Kalender (Kurz/Lang) ----------------
 // Wochen-Soll: Kurze Woche = 36h, Lange Woche = 42h
 // Monats-Soll: wird aus den ARBEITSTAGEN im Monat berechnet
 // - Kurzwoche: Mo–Do je 9h, Fr 0h
@@ -147,6 +147,15 @@ const BUAK_WEEK_TYPES_2026 = {
   53: "L",
 };
 
+// Offizieller BUAK-Kalender, Kurz/Lang (keine zusätzlichen Einarbeitungstage):
+// https://buak.at/wp-content/uploads/2026/10/17_Kalender_2027_A4.pdf
+const BUAK_WEEK_TYPES_2027 = Object.fromEntries(
+  ("K K L K L K L K L K L K L K L K L K L L K L K L K L " +
+   "K L K L K L K L K L K L K L K L K L K L K K L K L L")
+    .split(" ").map((type, index) => [index + 1, type])
+);
+const BUAK_WEEK_TYPES = { 2026: BUAK_WEEK_TYPES_2026, 2027: BUAK_WEEK_TYPES_2027 };
+
 function normalizeDateStr(dateStr) {
   if (!dateStr) return "";
   const s = String(dateStr).trim();
@@ -189,14 +198,17 @@ export function getISOWeek(dateStr) {
 
 export function getBuakWeekType(dateStr) {
   const iso = normalizeDateStr(dateStr);
-  const year = Number(String(iso).slice(0, 4));
-
-  if (year !== 2026) return null;
+  const date = new Date(iso + "T12:00:00");
+  if (isNaN(date.getTime())) return null;
+  // ISO-Wochen gehören zum Jahr ihres Donnerstags (1.–3.1.2027 = KW 53/2026).
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + 3);
+  const weeks = BUAK_WEEK_TYPES[date.getFullYear()];
+  if (!weeks) return null;
 
   const wk = getISOWeek(iso);
   if (!wk) return null;
 
-  const t = BUAK_WEEK_TYPES_2026[wk];
+  const t = weeks[wk];
 
   if (t === "K") return "kurz";
   if (t === "L") return "lang";
@@ -219,9 +231,6 @@ export function getBuakWeekLabel(dateStr) {
 
   const wk = getISOWeek(iso);
   if (!wk) return "";
-
-  const year = Number(iso.slice(0, 4));
-  if (year !== 2026) return `KW ${wk}`;
 
   const t = getBuakWeekType(iso);
   if (t === "kurz") return `KW ${wk} - Kurze Woche`;
@@ -284,7 +293,14 @@ export function calcBuakSollHoursForYear(year) {
   const y = Number(year);
 
   if (!y) return 0;
-  if (y !== 2026) return 0;
+  if (!BUAK_WEEK_TYPES[y]) return 0;
+  // Ab 2027 nur die tatsächlichen Kalendertage des Jahres summieren.
+  // Historische 2026-Auswertungen behalten ihren bisherigen Wert.
+  if (y !== 2026) {
+    return Array.from({ length: 12 }, (_, month) =>
+      calcBuakSollHoursForMonth(`${y}-${pad2(month + 1)}`)
+    ).reduce((sum, hours) => sum + hours, 0);
+  }
 
   let soll = 0;
 
