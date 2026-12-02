@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { canEditTimeEntry, getUserPermissions } from "./permissions.js";
 
 describe("user permissions", () => {
+  it("honors revoked team leader rights and keeps own-entry rights separate", () => {
+    const user = { role: "teamleiter", permissions: { editAllTime: false, deleteAllTime: false, deleteOwnTime: false } };
+    const p = getUserPermissions(user);
+    expect(canEditTimeEntry({ entry: { employee_id: 2 }, currentEmployeeId: 1, isManager: p.editAllTime, canEditOwnTime: p.editOwnTime })).toBe(false);
+    expect(canEditTimeEntry({ entry: { employee_id: 1 }, currentEmployeeId: 1, isManager: p.editAllTime, canEditOwnTime: p.editOwnTime })).toBe(true);
+    expect(canEditTimeEntry({ entry: { employee_id: 1 }, currentEmployeeId: 1, isManager: p.deleteAllTime, canEditOwnTime: p.deleteOwnTime })).toBe(false);
+  });
   it("lets employees edit only their own time entries by default", () => {
     const permissions = getUserPermissions({ role: "mitarbeiter" });
 

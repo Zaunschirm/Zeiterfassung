@@ -177,37 +177,31 @@ function eachDateBetween(from, to) {
 
 export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmployees = []) {
   const employeeMonthMap = new Map();
-  const selectedEmployeeIds = new Set(
-    (selectedEmployees || []).map((employeeInfo) => String(employeeInfo.id || "")).filter(Boolean)
-  );
-  const selectedEmployeeNames = new Set(
-    (selectedEmployees || []).map((employeeInfo) => employeeInfo.name || employeeInfo.code || "—")
-  );
+  const employeeById = new Map(selectedEmployees.map((employee) => [String(employee.id), employee]));
+  const findEmployee = (item) => employeeById.get(String(item.employeeId)) || {};
 
   for (const ym of monthList || []) {
     for (const employeeInfo of selectedEmployees || []) {
       const employee = employeeInfo.name || employeeInfo.code || "—";
-      const key = `${employee}||${ym}`;
+      const key = `${employeeInfo.id ?? employee}||${ym}`;
       if (!employeeMonthMap.has(key)) {
-        employeeMonthMap.set(key, { key, employee, month: ym, totalMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 });
+        employeeMonthMap.set(key, { key, employeeId: employeeInfo.id, employee, month: ym, totalMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 });
       }
     }
 
     for (const r of sourceRows || []) {
-      const employee = r.employee_name || r.employee_id || "—";
-      const rowEmployeeId = String(r.employee_id || "");
-      if (
-        (selectedEmployeeIds.size || selectedEmployeeNames.size) &&
-        !(rowEmployeeId && selectedEmployeeIds.has(rowEmployeeId)) &&
-        !selectedEmployeeNames.has(employee)
-      ) {
-        continue;
-      }
+      const rowEmployeeId = String(r.employee_id ?? "");
+      // A present ID is authoritative. Name fallback is only safe when unique.
+      const nameMatches = selectedEmployees.filter((e) => (e.name || e.code || "—") === r.employee_name);
+      const employeeInfo = rowEmployeeId ? employeeById.get(rowEmployeeId) : (nameMatches.length === 1 ? nameMatches[0] : null);
+      if (selectedEmployees.length && !employeeInfo) continue;
+      const employeeId = employeeInfo?.id ?? rowEmployeeId;
+      const employee = employeeInfo?.name || employeeInfo?.code || r.employee_name || rowEmployeeId || "—";
       const date = r.work_date || "";
       if (!date || !String(date).startsWith(`${ym}-`)) continue;
 
-      const key = `${employee}||${ym}`;
-      const current = employeeMonthMap.get(key) || { key, employee, month: ym, totalMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 };
+      const key = `${employeeId || employee}||${ym}`;
+      const current = employeeMonthMap.get(key) || { key, employeeId, employee, month: ym, totalMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 };
 
       const { total } = splitMinutes(r);
       current.totalMinutes += isTimeCompRow(r) ? 0 : total || 0;
@@ -218,7 +212,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       else if (isSickRow(r)) current.sickDates.push(date);
       else if (isTimeCompRow(r)) {
         current.timeCompDates.push(date);
-        const empInfo = (selectedEmployees || []).find((e) => (e.name || e.code || "—") === employee) || {};
+        const empInfo = employeeInfo || {};
         current.timeCompHours += parseZaHours(r.za_hours) || (getEmployeeSollHoursForDay(empInfo, date) || 0);
       }
       else if ((total || 0) > 0) current.workDays.add(date);
@@ -233,7 +227,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
     eachDateBetween(range.from, range.to).forEach((date) => {
       const holidayName = getHolidayName(date);
       if (!holidayName) return;
-      const empInfo = (selectedEmployees || []).find((e) => (e.name || e.code || "—") === item.employee) || {};
+      const empInfo = findEmployee(item);
       const sollHours = getEmployeeSollHoursForDay(empInfo, date) || 0;
       if (sollHours <= 0) return;
       const alreadyInWorkTime = item.entryDates.has(date);
@@ -246,7 +240,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
   return Array.from(employeeMonthMap.values()).map((item) => {
     const totalHours = h2(item.totalMinutes);
     const range = getMonthRange(item.month);
-    const empInfo = (selectedEmployees || []).find((e) => (e.name || e.code || "—") === item.employee) || {};
+    const empInfo = findEmployee(item);
     const sollHours = range ? calcEmployeeSollHoursForRange(empInfo, range.from, range.to, true) : 0;
     const timeCompHours = item.timeCompHours || 0;
     const payrollHours = totalHours + (item.holidayExtraHours || 0) + timeCompHours;
@@ -254,6 +248,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
     return {
       key: item.key,
       employee: item.employee,
+      employeeId: item.employeeId,
       month: item.month,
       totalHours,
       holidayExtraHours: item.holidayExtraHours || 0,
@@ -551,11 +546,11 @@ export default function YearOverview() {
 
     for (const r of rows) {
       const { work, travel, total } = splitMinutes(r);
-      const key = r.employee_name || r.employee_id || "—";
+      const key = String(r.employee_id ?? r.employee_name ?? "—");
 
       const e =
         map.get(key) || {
-          name: key,
+          name: r.employee_name || key,
           work: 0,
           travel: 0,
           privatePkwKm: 0,
@@ -594,7 +589,7 @@ export default function YearOverview() {
       const { work, travel, total } = splitMinutes(r);
       const emp = r.employee_name || r.employee_id || "—";
       const prj = r.project_name || r.project_code || r.project_id || "—";
-      const key = `${emp}||${prj}`;
+      const key = `${r.employee_id ?? emp}||${r.project_id ?? prj}`;
 
       const e =
         map.get(key) || {
@@ -801,6 +796,7 @@ export default function YearOverview() {
       const project = r.project_name || r.project_code || "—";
       const projectId = r.project_id || project;
       const employee = r.employee_name || r.employee_id || "—";
+      const employeeKey = String(r.employee_id ?? employee);
       const key = `${date}||${projectId}`;
 
       const { work, travel, total } = splitMinutes(r);
@@ -815,18 +811,19 @@ export default function YearOverview() {
         };
       }
 
-      if (!groupedBlocks[key].rowsByEmployee[employee]) {
-        groupedBlocks[key].rowsByEmployee[employee] = {
+      if (!groupedBlocks[key].rowsByEmployee[employeeKey]) {
+        groupedBlocks[key].rowsByEmployee[employeeKey] = {
           employee,
+          employeeKey,
           workMinutes: 0,
           travelMinutes: 0,
           totalMinutes: 0,
         };
       }
 
-      groupedBlocks[key].rowsByEmployee[employee].workMinutes += work || 0;
-      groupedBlocks[key].rowsByEmployee[employee].travelMinutes += travel || 0;
-      groupedBlocks[key].rowsByEmployee[employee].totalMinutes += total || 0;
+      groupedBlocks[key].rowsByEmployee[employeeKey].workMinutes += work || 0;
+      groupedBlocks[key].rowsByEmployee[employeeKey].travelMinutes += travel || 0;
+      groupedBlocks[key].rowsByEmployee[employeeKey].totalMinutes += total || 0;
       groupedBlocks[key].totalMinutes += total || 0;
     }
 
@@ -845,7 +842,7 @@ export default function YearOverview() {
   async function exportPDF() {
     const { jsPDF, autoTable } = await loadPdfLibs();
     const selectedRows = rows.filter((r) => {
-      const emp = employees.find((e) => e.id === r.employee_id);
+      const emp = employees.find((e) => String(e.id) === String(r.employee_id));
       return pdfOptions.selectedEmployeeCodes.includes(emp?.code);
     });
 
@@ -904,11 +901,11 @@ export default function YearOverview() {
 
       for (const r of selectedRows) {
         const { work, travel, total } = splitMinutes(r);
-        const key = r.employee_name || r.employee_id || "—";
+        const key = String(r.employee_id ?? r.employee_name ?? "—");
 
         const e =
           map.get(key) || {
-            name: key,
+            name: r.employee_name || key,
             work: 0,
             travel: 0,
             total: 0,
@@ -943,7 +940,7 @@ export default function YearOverview() {
         const { work, travel, total } = splitMinutes(r);
         const emp = r.employee_name || r.employee_id || "—";
         const prj = r.project_name || r.project_code || r.project_id || "—";
-        const key = `${emp}||${prj}`;
+        const key = `${r.employee_id ?? emp}||${r.project_id ?? prj}`;
 
         const e =
           map.get(key) || {
@@ -999,7 +996,7 @@ export default function YearOverview() {
     );
 
     const selectedEmployeeCount = uniq(
-      selectedRows.map((r) => r.employee_name || String(r.employee_id || "—"))
+      selectedRows.map((r) => String(r.employee_id ?? r.employee_name ?? "—"))
     ).length;
 
     const exportBuakSoll = employees
@@ -1144,7 +1141,7 @@ export default function YearOverview() {
         ]),
         startY: y,
         styles: { fontSize: 9, cellPadding: 3 },
-        headStyles: { fillColor: [220, 220, 220] },
+        headStyles: { fillColor: [220, 220, 220], textColor: [30, 30, 30] },
         margin: { left: 40, right: 40 },
       });
       y = (doc.lastAutoTable?.finalY || y) + 20;
@@ -1178,7 +1175,7 @@ export default function YearOverview() {
         ]),
         startY: y,
         styles: { fontSize: 8, cellPadding: 2.5 },
-        headStyles: { fillColor: [240, 240, 240] },
+        headStyles: { fillColor: [240, 240, 240], textColor: [30, 30, 30] },
         margin: { left: 40, right: 40 },
       });
       y = (doc.lastAutoTable?.finalY || y) + 20;
@@ -1251,10 +1248,10 @@ export default function YearOverview() {
         for (const block of siteBlocks) {
           grandTotalMinutes += block.totalMinutes;
           for (const row of block.employeeRows) {
-            if (!siteTotalsByEmployee[row.employee]) {
-              siteTotalsByEmployee[row.employee] = 0;
+            if (!siteTotalsByEmployee[row.employeeKey]) {
+              siteTotalsByEmployee[row.employeeKey] = { employee: row.employee, minutes: 0 };
             }
-            siteTotalsByEmployee[row.employee] += row.totalMinutes;
+            siteTotalsByEmployee[row.employeeKey].minutes += row.totalMinutes;
           }
         }
 
@@ -1267,12 +1264,12 @@ export default function YearOverview() {
         doc.text("Gesamtzusammenstellung", 40, y);
         autoTable(doc, {
           head: [["Mitarbeiter", "Gesamtstunden (h)"]],
-          body: Object.entries(siteTotalsByEmployee)
-            .sort((a, b) => a[0].localeCompare(b[0]))
-            .map(([employee, minutes]) => [employee, h2(minutes).toFixed(2)]),
+          body: Object.values(siteTotalsByEmployee)
+            .sort((a, b) => a.employee.localeCompare(b.employee))
+            .map(({ employee, minutes }) => [employee, h2(minutes).toFixed(2)]),
           startY: y + 8,
           styles: { fontSize: 9, cellPadding: 3 },
-          headStyles: { fillColor: [200, 200, 200] },
+          headStyles: { fillColor: [200, 200, 200], textColor: [30, 30, 30] },
           margin: { left: 40, right: 40 },
         });
         y = (doc.lastAutoTable?.finalY || y) + 10;
@@ -1376,7 +1373,7 @@ export default function YearOverview() {
             body: payrollHolidayRows,
             startY: y + 34,
             styles: { fontSize: 8.3, cellPadding: 3, overflow: "linebreak" },
-            headStyles: { fillColor: [200, 200, 200] },
+            headStyles: { fillColor: [200, 200, 200], textColor: [30, 30, 30] },
             margin: { left: 40, right: 40 },
           });
         }
