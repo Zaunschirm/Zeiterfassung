@@ -8,6 +8,7 @@ import {
 } from "../utils/overtime";
 import { collectPaginatedRows } from "../utils/pagination";
 import { encodePin, isValidPin } from "../utils/pinAuth";
+import { buildZaStatement } from "../utils/zaStatement";
 
 const PERMISSION_OPTIONS = [
   { key: "writeOwnTime", label: "Eigene Stunden schreiben" },
@@ -175,6 +176,8 @@ export default function EmployeeList() {
   const [adjustEmployeeId, setAdjustEmployeeId] = useState("");
   const [adjustHours, setAdjustHours] = useState("");
   const [adjustNote, setAdjustNote] = useState("");
+  const [adjustKind, setAdjustKind] = useState("correction");
+  const [adjustDate, setAdjustDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [adjustSaving, setAdjustSaving] = useState(false);
   const [expandedZaMissingEmployeeId, setExpandedZaMissingEmployeeId] = useState(null);
 
@@ -395,7 +398,7 @@ export default function EmployeeList() {
     setOvertimeErr("");
 
     const employeeId = String(adjustEmployeeId || "");
-    const hours = parseHours(adjustHours);
+    const hours = adjustKind === "payout" ? -Math.abs(parseHours(adjustHours)) : parseHours(adjustHours);
 
     if (!employeeId) {
       setOvertimeErr("Bitte Mitarbeiter auswählen.");
@@ -411,7 +414,8 @@ export default function EmployeeList() {
     try {
       const { error } = await supabase.from("overtime_adjustments").insert({
         employee_id: employeeId,
-        adjustment_date: new Date().toISOString().slice(0, 10),
+        adjustment_date: adjustDate,
+        kind: adjustKind,
         hours,
         note: (adjustNote || "Manuelle Korrektur").trim(),
       });
@@ -432,7 +436,7 @@ export default function EmployeeList() {
 
     const { data, error } = await supabase
       .from("employees")
-      .select("*")
+      .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
       .order("name", { ascending: true });
 
     setLoading(false);
@@ -1017,14 +1021,21 @@ export default function EmployeeList() {
           </div>
 
           <div>
-            <label className="hbz-label">Korrektur Stunden</label>
+            <label className="hbz-label">Buchungsart</label>
+            <select className="hbz-input" value={adjustKind} onChange={(e) => setAdjustKind(e.target.value)}>
+              <option value="correction">Korrektur</option><option value="payout">Auszahlung</option>
+            </select>
+          </div>
+          <div><label className="hbz-label">Stichtag</label><input className="hbz-input" type="date" required value={adjustDate} onChange={(e) => setAdjustDate(e.target.value)} /></div>
+          <div>
+            <label className="hbz-label">Stunden</label>
             <input
               className="hbz-input"
               value={adjustHours}
               onChange={(e) => setAdjustHours(e.target.value)}
               placeholder="z. B. +8 oder -4,5"
             />
-            <div className="help" style={{ marginTop: 4 }}>Plus erhöht das Konto, Minus zieht Stunden ab.</div>
+            <div className="help" style={{ marginTop: 4 }}>{adjustKind === "payout" ? "Auszahlungen werden immer vom ZA-Konto abgezogen." : "Plus erhöht das Konto, Minus zieht Stunden ab."}</div>
           </div>
 
           <div style={{ gridColumn: "span 2" }}>
@@ -1038,25 +1049,38 @@ export default function EmployeeList() {
           </div>
 
           <div className="employee-form-actions">
-            <button className="save-btn" disabled={adjustSaving}>{adjustSaving ? "Speichere…" : "Korrektur speichern"}</button>
+            <button className="save-btn" disabled={adjustSaving}>{adjustSaving ? "Speichere…" : adjustKind === "payout" ? "Auszahlung speichern" : "Korrektur speichern"}</button>
           </div>
         </form>
 
         {overtimeErr && <div className="hbz-section error">{overtimeErr}</div>}
 
         <div className="help" style={{ marginBottom: 10 }}>
-          Eine gemeinsame Übersicht: offizieller Startstand laut Lohnverrechnung, Bewegung seit 01.06.2026,
-          aktueller Stand und der letzte Monatsabschluss zur Kontrolle.
+          Anfangsstand + Arbeitszeit-Saldo − ZA-Verbrauch − Auszahlungen + Korrekturen = aktueller Stand.
+          Der Arbeitszeit-Saldo vergleicht Arbeits- und Sollzeit ohne ZA-Verbrauch. Fehlende Einträge sind vorläufig als Minus enthalten.
         </div>
 
-        <div className="employee-table-wrap" style={{ overflowX: "auto" }}>
-          <table className="employee-table" style={{ minWidth: 900 }}>
+        <div className="za-mobile-statements">
+          {rows.filter(isZaAccountEnabled).map((employee) => {
+            const balance = overtimeByEmployee.get(String(employee.id)) || {};
+            const statement = buildZaStatement(employee, balance, overtimeAdjustments.filter((a) => String(a.employee_id) === String(employee.id)));
+            return <details key={employee.id} className="za-statement-card"><summary><b>{employee.name}</b><strong>{formatHours(statement.closing)}</strong></summary>
+              <dl>{[['Anfangsstand',statement.opening],['Arbeitszeit-Saldo',statement.movement],['ZA-Verbrauch',statement.used],['Auszahlungen',statement.payouts],['Korrekturen',statement.corrections],['Aktueller Stand',statement.closing]].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{formatHours(value)}</dd></div>)}</dl>
+              {!!balance.missingDays?.length && <p>⚠ {balance.missingDays.length} fehlende Tage sind vorläufig als Minus enthalten: {balance.missingDays.map(formatDateAT).join(', ')}</p>}
+            </details>;
+          })}
+        </div>
+        <div className="employee-table-wrap za-overview-table" style={{ overflowX: "auto" }}>
+          <table className="employee-table" style={{ minWidth: 1100 }}>
             <thead>
               <tr>
                 <th>Mitarbeiter</th>
                 <th>ZA-Konto</th>
-                <th className="num">Start 31.05.</th>
-                <th className="num">Bewegung seit 01.06.</th>
+                <th className="num">Anfangsstand</th>
+                <th className="num">Arbeitszeit-Saldo</th>
+                <th className="num">ZA-Verbrauch</th>
+                <th className="num">Auszahlungen</th>
+                <th className="num">Korrekturen</th>
                 <th className="num">Aktueller Stand</th>
                 <th>Letzter Monatsabschluss</th>
                 <th className="num">Stand Monatsende</th>
@@ -1073,6 +1097,7 @@ export default function EmployeeList() {
                 const currentBalance = balance?.balance || 0;
                 const movementSinceStart = currentBalance - startBalance;
                 const monthEnd = latestZaMonthEndByEmployee.get(String(r.id));
+                const statement = buildZaStatement(r, balance || {}, overtimeAdjustments.filter((a) => String(a.employee_id) === employeeId));
                 return (
                   <React.Fragment key={`za-${r.id}`}>
                     <tr style={{ opacity: r.disabled || !zaEnabled ? 0.5 : 1 }}>
@@ -1093,15 +1118,18 @@ export default function EmployeeList() {
                             : "✓ Vollständig"
                           : "Nicht geprüft"}
                       </td>
-                      <td className="num">{zaEnabled ? formatHours(startBalance) : "—"}</td>
-                      <td className="num">{zaEnabled ? formatHours(movementSinceStart) : "—"}</td>
+                      <td className="num">{zaEnabled ? formatHours(statement.opening) : "—"}</td>
+                      <td className="num">{zaEnabled ? formatHours(statement.movement) : "—"}</td>
+                      <td className="num">{zaEnabled ? formatHours(statement.used) : "—"}</td>
+                      <td className="num">{zaEnabled ? formatHours(statement.payouts) : "—"}</td>
+                      <td className="num">{zaEnabled ? formatHours(statement.corrections) : "—"}</td>
                       <td className="num"><strong>{zaEnabled ? formatHours(currentBalance) : "—"}</strong></td>
                       <td>{zaEnabled && monthEnd ? `${formatDateAT(monthEnd.date)}${monthEnd.isStartStand ? " · Startstand" : ""}` : "—"}</td>
                       <td className="num"><strong>{zaEnabled && monthEnd ? formatHours(monthEnd.balance || 0) : "—"}</strong></td>
                     </tr>
                     {missingExpanded && (
                       <tr className="za-missing-detail-row">
-                        <td colSpan={7}>
+                        <td colSpan={10}>
                           <div className="za-missing-detail">
                             <strong>Fehlende Einträge für {r.name}</strong>
                             <span>Diese Tage sind derzeit im ZA-Stand als Minus enthalten ({formatHours(-(balance?.missingSoll || 0))}).</span>

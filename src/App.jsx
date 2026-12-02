@@ -21,7 +21,7 @@ import AppUpdateNotice from "./components/AppUpdateNotice.jsx";
 import { getSession, setSession, clearSession } from "./lib/session";
 import { APP_VERSION } from "./version";
 import { hasPermission } from "./lib/permissions";
-import { supabase } from "./lib/supabase";
+import { supabase, ensureDataSession } from "./lib/supabase";
 import "./styles.css";
 
 function formatDateAT(dateValue) {
@@ -98,13 +98,14 @@ export default function App() {
         const stored = getSession();
         const user = stored?.user || null;
         if (!user) return;
+        await ensureDataSession(user);
 
         let nextUser = user;
 
         try {
           let query = supabase
             .from("employees")
-            .select("*")
+            .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
             .limit(1);
 
           if (user?.code) query = query.eq("code", user.code);
@@ -112,9 +113,11 @@ export default function App() {
 
           const { data, error } = await query.maybeSingle();
           if (error) throw error;
-          if (data) nextUser = { ...user, ...data };
+          if (!data) throw new Error('Anmeldung nicht mehr gültig.');
+          nextUser = { ...user, ...data };
         } catch (e) {
           console.error("[App] User hydrate error:", e);
+          throw e;
         }
 
         if (!mounted) return;
@@ -123,6 +126,7 @@ export default function App() {
         setLoggedIn(true);
       } catch (e) {
         console.error("[App] Session load error:", e);
+        clearSession();
       }
     }
 
@@ -267,7 +271,7 @@ export default function App() {
     try {
       let query = supabase
         .from("employees")
-        .select("*")
+        .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
         .limit(1);
 
       if (user?.code) query = query.eq("code", user.code);
@@ -275,9 +279,11 @@ export default function App() {
 
       const { data, error } = await query.maybeSingle();
       if (error) throw error;
-      if (data) nextUser = { ...user, ...data };
+      if (!data) throw new Error('Anmeldung nicht mehr gültig.');
+      nextUser = { ...user, ...data };
     } catch (e) {
       console.error("[App] Login hydrate error:", e);
+      throw e;
     }
 
     setLoggedIn(true);
@@ -294,6 +300,8 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    void fetch('/api/app-session', { method: 'DELETE' });
+    void supabase.auth.signOut();
     setLoggedIn(false);
     setCurrentUser(null);
     setRole(null);

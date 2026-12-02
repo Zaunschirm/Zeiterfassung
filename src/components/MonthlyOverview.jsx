@@ -4,6 +4,7 @@ import TimeEntryEditDialog from "./TimeEntryEditDialog.jsx";
 import { getSession } from "../lib/session";
 import { deleteTimeEntry } from "../lib/timeEntries";
 import { hasPermission, canEditTimeEntry } from "../lib/permissions";
+import { closeoutBlockers } from "../utils/payrollCloseout";
 import {
   getBuakWeekType,
   getBuakSollHoursForWeek,
@@ -494,8 +495,10 @@ export default function MonthlyOverview() {
   const [monthLockInfo, setMonthLockInfo] = useState(null);
   const [monthLockLoading, setMonthLockLoading] = useState(false);
   const [payrollCloseout, setPayrollCloseout] = useState(null);
+  const [closeoutMonth, setCloseoutMonth] = useState(previousMonthStr);
   const [payrollCloseoutLoading, setPayrollCloseoutLoading] = useState(false);
   const [payrollCloseoutBusy, setPayrollCloseoutBusy] = useState(false);
+  const [payrollCloseoutError, setPayrollCloseoutError] = useState("");
 
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -550,7 +553,7 @@ export default function MonthlyOverview() {
       if (isManager) {
         const { data, error } = await supabase
           .from("employees")
-          .select("*")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name", { ascending: true });
 
         if (!error) {
@@ -572,7 +575,7 @@ export default function MonthlyOverview() {
       } else {
         const { data, error } = await supabase
           .from("employees")
-          .select("*")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .eq("code", session?.code)
           .limit(1)
           .maybeSingle();
@@ -708,16 +711,16 @@ export default function MonthlyOverview() {
   );
 
   const payrollCheckRange = useMemo(() => {
-    const ym = previousMonthStr;
+    const ym = closeoutMonth || previousMonthStr;
     const range = getMonthRange(ym);
     return {
       ...range,
       mode: "month",
-      label: `Vormonat ${ym}`,
+      label: `Monat ${ym}`,
       yearForBuak: range?.year || currentYear,
       monthList: [ym],
     };
-  }, [previousMonthStr, currentYear]);
+  }, [closeoutMonth, previousMonthStr, currentYear]);
 
   const monthLockRange = useMemo(() => {
     const range = getMonthRange(monthLockMonth);
@@ -1551,6 +1554,7 @@ export default function MonthlyOverview() {
     if (!isAdmin || !payrollCheckRange?.from) return;
     try {
       setPayrollCloseoutLoading(true);
+      setPayrollCloseoutError("");
       const employeeIds = payrollCandidateEmployees.map((e) => e.id).filter(Boolean);
       const check = employeeIds.length
         ? await buildPayrollCheck(payrollCheckRange, employeeIds)
@@ -1570,6 +1574,7 @@ export default function MonthlyOverview() {
         pendingRequests = data || [];
       } catch (requestError) {
         console.warn("[MonthlyOverview] offene Freigaben konnten nicht geladen werden:", requestError?.message || requestError);
+        throw new Error("Offene Freigaben konnten nicht geprüft werden. Bitte erneut laden.");
       }
 
       let afterLockAuditRows = [];
@@ -1599,6 +1604,9 @@ export default function MonthlyOverview() {
         pendingRequests,
         afterLockAuditRows,
       });
+    } catch (error) {
+      setPayrollCloseout(null);
+      setPayrollCloseoutError(error.message || "Monatsprüfung fehlgeschlagen.");
     } finally {
       setPayrollCloseoutLoading(false);
     }
@@ -1622,6 +1630,12 @@ export default function MonthlyOverview() {
         pendingRequests = data || [];
       } catch (requestError) {
         console.warn("[MonthlyOverview] offene Freigaben vor Monatsabschluss konnten nicht geladen werden:", requestError?.message || requestError);
+        throw new Error("Freigaben konnten nicht geprüft werden. Der Monat bleibt offen.");
+      }
+      const blockers = closeoutBlockers(check, pendingRequests);
+      if (blockers.length) {
+        setPayrollCloseout((previous) => ({ ...previous, check, pendingRequests }));
+        throw new Error(blockers.join("\n"));
       }
       const pendingCount = pendingRequests.length;
       const missingCount = check?.missingCount || 0;
@@ -3050,7 +3064,7 @@ export default function MonthlyOverview() {
             </button>
             {isAdmin && (
               <button onClick={openPayrollCheckDialog} className="hbz-btn hbz-btn-primary">
-                Lohncheck Vormonat
+                Lohncheck Abschlussmonat
               </button>
             )}
           </div>
@@ -3059,8 +3073,22 @@ export default function MonthlyOverview() {
         {isAdmin && (
           <div className="hbz-card month-filter-card month-tool-card month-tool-card--check">
             <div className="month-card-title">Monatsabschluss Lohnverrechnung</div>
+            <label className="hbz-label">Abschlussmonat<input type="month" className="hbz-input" value={closeoutMonth} onChange={(e) => { setPayrollCloseout(null); setCloseoutMonth(e.target.value); }} /></label>
+            <ol className="closeout-steps">
+              <li><b>1. Prüfen</b><span>Einträge, Warnungen und offene Anträge laden.</span></li>
+              <li><b>2. Klären</b><span>Fehlende Tage ergänzen und Anträge entscheiden.</span></li>
+              <li><b>3. Abschließen</b><span>Warnungen bestätigen, Monat sperren und PDF erstellen.</span></li>
+            </ol>
+            {payrollCloseoutError && <p role="alert" className="hbz-alert hbz-alert-warning">{payrollCloseoutError}</p>}
+            {payrollCloseout?.check && <details className="closeout-details" open={closeoutBlockers(payrollCloseout.check, payrollCloseout.pendingRequests).length > 0}>
+              <summary>Offene Punkte im Monat</summary>
+              {(payrollCloseout.check.missingResult?.missing || []).map((item, index) => <p key={index}><b>{item.employee || item.employee_name || item.name || getEmployeeNameById(item.employee_id)}</b>: {(item.dates || []).map(formatDateAT).join(", ")}</p>)}
+              {(payrollCloseout.check.warnings || []).map((item, index) => <p key={`w-${index}`}><b>{item.employee}</b> · {formatDateAT(item.date)}: {item.text}</p>)}
+              {(payrollCloseout.pendingRequests || []).map((item) => <p key={item.id}><b>{getEmployeeNameById(item.employee_id)}</b>: {item.entry_type} · {formatDateAT(item.from_date)} – {formatDateAT(item.to_date)} · <a href="/urlaub">Antrag prüfen</a></p>)}
+              {!closeoutBlockers(payrollCloseout.check, payrollCloseout.pendingRequests).length && !payrollCloseout.check.warnings?.length && <p>Keine offenen Punkte gefunden.</p>}
+            </details>}
             <div className="month-main-subtitle">
-              Vormonat: <b>{payrollCheckRange.label}</b> · Status:{" "}
+              Zeitraum: <b>{payrollCheckRange.label}</b> · Status:{" "}
               <b>{payrollCloseout?.lock?.locked ? "abgeschlossen / gesperrt" : "offen"}</b>
               {payrollCloseout?.lock?.locked_at
                 ? ` seit ${formatDateTimeAT(payrollCloseout.lock.locked_at)}`
@@ -3134,7 +3162,7 @@ export default function MonthlyOverview() {
               <button
                 type="button"
                 className="hbz-btn hbz-btn-primary"
-                disabled={payrollCloseoutLoading || payrollCloseoutBusy || !payrollCandidateEmployees.length}
+                disabled={payrollCloseoutLoading || payrollCloseoutBusy || !payrollCandidateEmployees.length || !!payrollCloseoutError || closeoutBlockers(payrollCloseout?.check, payrollCloseout?.pendingRequests).length > 0}
                 onClick={closePayrollMonth}
               >
                 {payrollCloseoutBusy ? "Schließe ab…" : "Abschließen, sperren & PDF"}
@@ -3187,7 +3215,7 @@ export default function MonthlyOverview() {
           <div className="month-main-subtitle">PDF und CSV Ausgaben</div>
           <div className="month-chip-actions" style={{ marginTop: 12 }}>
             <button onClick={openPayrollExportDialog} className="hbz-btn hbz-btn-primary">
-              Lohnverrechnung Vormonat
+              Lohnverrechnung Abschlussmonat
             </button>
             <button onClick={() => setShowBillingExportDialog(true)} className="hbz-btn">
               Abrechnung
@@ -3304,7 +3332,7 @@ export default function MonthlyOverview() {
           >
             <div className="month-main-header">
               <div>
-                <div className="month-card-title">Lohnverrechnung Vormonat</div>
+                <div className="month-card-title">Lohnverrechnung Abschlussmonat</div>
                 <div className="month-main-subtitle">
                   Zeitraum: <b>{payrollCheckRange.label}</b>. Standardmäßig sind alle für die Lohnverrechnung aktivierten Mitarbeiter ausgewählt.
                 </div>
@@ -3431,7 +3459,7 @@ export default function MonthlyOverview() {
           >
             <div className="month-main-header">
               <div>
-                <div className="month-card-title">Lohncheck Vormonat</div>
+                <div className="month-card-title">Lohncheck Abschlussmonat</div>
                 <div className="month-main-subtitle">
                   Wähle aus, welche lohnrelevanten Mitarbeiter geprüft werden sollen. Standardmäßig sind alle für die Lohnverrechnung aktivierten Mitarbeiter ausgewählt.
                 </div>

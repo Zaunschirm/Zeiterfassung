@@ -1,3 +1,4 @@
+import { refreshAppActor } from "../server/dataAuth.js";
 import crypto from "node:crypto";
 import webpush from "web-push";
 
@@ -363,7 +364,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const session = verifySessionToken(req);
+  const session = await refreshAppActor(verifySessionToken(req));
   if (!session) {
     return json(req, res, 401, { ok: false, error: "Bitte neu einloggen." });
   }
