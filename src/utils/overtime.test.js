@@ -11,6 +11,11 @@ import {
 const buakEmployee = { role: "mitarbeiter", work_time_model: "buak" };
 
 describe("overtime / ZA helpers", () => {
+  it("uses the 2027 calendar for ZA without double deduction", () => {
+    const day = { worked: 0, usedZa: 6, hasZa: true, hasPaidAbsence: false };
+    expect(calculateZaDailyChange({ day, employee: buakEmployee, date: "2027-01-22" })).toMatchObject({ soll: 6, usedZa: 6, generated: -6 });
+    expect(calculateZaDailyChange({ day: { worked: 0, usedZa: 0 }, employee: buakEmployee, date: "2027-01-15" })).toMatchObject({ soll: 0, generated: 0 });
+  });
   it("parses hour values from common inputs", () => {
     expect(parseHoursValue("1,5 h")).toBe(1.5);
     expect(parseHoursValue("-2.25")).toBe(-2.25);

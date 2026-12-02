@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  calcBuakSollHoursForMonth,
+  calcBuakSollHoursForYear,
+  getBuakWeekType,
   calcEmployeeSollHoursForRange,
   getAustrianHolidays,
   getBuakSollHoursForDay,
@@ -10,6 +13,28 @@ import {
 } from "./time.js";
 
 describe("BUAK time model", () => {
+  it("matches all 52 official 2027 weeks including holiday-related exceptions", () => {
+    const shortWeeks = new Set([1,2,4,6,8,10,12,14,16,18,21,23,25,27,29,31,33,35,37,39,41,43,45,47,48,50]);
+    for (let week = 1; week <= 52; week++) {
+      const friday = new Date(Date.UTC(2027, 0, 8 + (week - 1) * 7)).toISOString().slice(0, 10);
+      expect(getBuakWeekType(friday)).toBe(shortWeeks.has(week) ? "kurz" : "lang");
+      expect(getEmployeeWorkDay({ work_time_model: "buak" }, friday).requiredMinutes).toBe(shortWeeks.has(week) ? 0 : 360);
+    }
+  });
+
+  it("handles the ISO year boundary and calendar-year totals", () => {
+    expect(getBuakWeekLabel("2027-01-01")).toBe("KW 53 - Lange Woche");
+    expect(getBuakSollHoursForDay("2027-01-01")).toBe(6);
+    expect(getBuakSollHoursForDay("2027-01-02")).toBe(0);
+    expect(getBuakSollHoursForDay("2027-01-04")).toBe(9);
+    const months = Array.from({ length: 12 }, (_, i) => calcBuakSollHoursForMonth(`2027-${String(i + 1).padStart(2, "0")}`));
+    expect(months).toEqual([156,156,183,171,165,174,171,174,174,156,174,180]);
+    expect(calcBuakSollHoursForYear(2027)).toBe(2034);
+    expect(getHolidayName("2027-03-29")).toBe("Ostermontag");
+    expect(getHolidayName("2027-05-06")).toBe("Christi Himmelfahrt");
+    expect(getHolidayName("2027-05-17")).toBe("Pfingstmontag");
+    expect(getHolidayName("2027-05-27")).toBe("Fronleichnam");
+  });
   it("calculates short weeks with Monday to Thursday and no Friday hours", () => {
     expect(getBuakWeekLabel("2026-01-05")).toBe("KW 2 - Kurze Woche");
     expect(getBuakSollHoursForDay("2026-01-05")).toBe(9);
