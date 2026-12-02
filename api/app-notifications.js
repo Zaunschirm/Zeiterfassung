@@ -1,3 +1,4 @@
+import { refreshAppActor } from "../server/dataAuth.js";
 import crypto from "node:crypto";
 
 const ALLOWED_ORIGINS = new Set([
@@ -113,7 +114,7 @@ export default async function handler(req, res) {
     return res.end();
   }
 
-  const session = verifySessionToken(req);
+  const session = await refreshAppActor(verifySessionToken(req));
   if (!session?.id) return json(req, res, 401, { ok: false, error: "Bitte neu einloggen." });
 
   const employeeId = String(session.id);

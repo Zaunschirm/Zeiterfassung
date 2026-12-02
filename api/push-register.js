@@ -1,3 +1,4 @@
+import { refreshAppActor } from "../server/dataAuth.js";
 import crypto from "node:crypto";
 
 const ALLOWED_ORIGINS = new Set([
@@ -112,7 +113,7 @@ export default async function handler(req, res) {
     return json(req, res, 405, { ok: false, error: "Nur POST erlaubt." });
   }
 
-  const session = verifySessionToken(req);
+  const session = await refreshAppActor(verifySessionToken(req));
   if (!session) return json(req, res, 401, { ok: false, error: "Bitte neu einloggen." });
 
   let body;

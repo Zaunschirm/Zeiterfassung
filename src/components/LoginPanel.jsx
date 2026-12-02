@@ -1,6 +1,7 @@
+import { setSession, clearSession } from "../lib/session";
 import React, { useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { isValidPin, matchesStoredPin } from "../utils/pinAuth";
+import { isValidPin } from "../utils/pinAuth";
 
 function normalizeRole(role) {
   const r = String(role || "mitarbeiter").trim().toLowerCase();
@@ -47,65 +48,23 @@ export default function LoginPanel({ onLogin }) {
     try {
       setLoading(true);
 
-      const { data, error: sbError } = await supabase
-        .from("employees")
-        .select("id, code, name, role, active, disabled, pin")
-        .eq("code", codeValue)
-        .limit(1)
-        .maybeSingle();
+      const response = await fetch("/api/app-session", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: codeValue, pin: pinValue }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok || !result.dataSession) throw new Error(result.error || "Anmeldung fehlgeschlagen.");
+      const user = { ...result.user, gateToken: result.token };
+      setSession({ user }, rememberMe);
+      const { error: authError } = await supabase.auth.setSession(result.dataSession);
+      if (authError) throw authError;
+      await onLogin?.(user, rememberMe);
 
-      if (sbError) throw sbError;
-
-      if (!data) {
-        setError("Mitarbeiter nicht gefunden.");
-        return;
-      }
-
-      const userRole = normalizeRole(data.role);
-      const isAdmin = userRole === "admin";
-
-      if (!isAdmin && (data.disabled === true || data.active === false)) {
-        setError("Dieser Mitarbeiter ist deaktiviert.");
-        return;
-      }
-
-      const storedPin = data?.pin != null ? String(data.pin).trim() : "";
-      if (!storedPin) {
-        setError("Für diesen Mitarbeiter ist keine PIN hinterlegt.");
-        return;
-      }
-
-      if (!matchesStoredPin(storedPin, pinValue)) {
-        setError("PIN ist falsch.");
-        return;
-      }
-
-      let gateToken = "";
-      try {
-        const tokenResponse = await fetch("/api/app-session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: codeValue, pin: pinValue }),
-        });
-        const tokenResult = await tokenResponse.json().catch(() => ({}));
-        if (tokenResponse.ok && tokenResult?.token) gateToken = tokenResult.token;
-      } catch (tokenError) {
-        console.warn("[LoginPanel] gate session token not available:", tokenError);
-      }
-
-      onLogin?.(
-        {
-          id: data.id,
-          code: data.code,
-          name: getDisplayName(data),
-          role: userRole,
-          gateToken,
-        },
-        rememberMe
-      );
     } catch (err) {
+      clearSession();
+      await supabase.auth.signOut({ scope: 'local' });
       console.error("[LoginPanel] login error:", err);
-      setError("Login fehlgeschlagen. Bitte Konsole prüfen.");
+      setError(err.message || "Login fehlgeschlagen.");
     } finally {
       setLoading(false);
     }

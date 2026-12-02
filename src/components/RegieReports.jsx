@@ -619,7 +619,7 @@ export default function RegieReports() {
       signed_at: final ? (nextSignedAt || new Date().toISOString()) : nextSignedAt,
       prepared_at: nextStatus === "prepared" ? new Date().toISOString() : null,
       prepared_by: nextStatus === "prepared" ? String(session?.id || session?.code || "") : null,
-      created_by: String(session?.id || session?.code || ""),
+      created_by: originalReportRef.current?.created_by || String(session?.id || session?.code || ""),
       created_by_name: session?.name || session?.code || null,
       updated_at: new Date().toISOString(),
     };

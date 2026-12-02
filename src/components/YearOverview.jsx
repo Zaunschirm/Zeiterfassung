@@ -377,7 +377,7 @@ export default function YearOverview() {
       try {
         const { data: e } = await supabase
           .from("employees")
-          .select("*")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name");
 
         const visibleEmployees = filterEmployeesForCurrentUser(e || []);
