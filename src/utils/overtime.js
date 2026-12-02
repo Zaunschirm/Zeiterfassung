@@ -39,12 +39,11 @@ export function isOfficialZaStartAdjustment(adjustment) {
 }
 
 export function isLegacyPreStartZaCorrection(adjustment) {
-  const note = normalizeAdjustmentText(adjustment?.note);
-  return note.includes("startwert")
-    || note.includes("korrektur mai")
-    || note.includes("31.05")
-    || note.includes("01.06")
-    || note.includes("lohnzettel");
+  // Verified historical import, superseded by the official opening balances.
+  // Identify those exact records, never infer accounting meaning from editable notes.
+  const legacyIds = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
+  return legacyIds.includes(Number(adjustment?.id))
+    && dateOnly(adjustment?.adjustment_date || adjustment?.date) === "2026-06-02";
 }
 
 export function shouldCountZaAdjustment(adjustment, employee) {
@@ -53,7 +52,6 @@ export function shouldCountZaAdjustment(adjustment, employee) {
 
   if (!startDate) return true;
   if (!adjustmentDate || adjustmentDate < startDate) return false;
-  if (adjustmentDate === startDate) return isOfficialZaStartAdjustment(adjustment);
   return !isLegacyPreStartZaCorrection(adjustment);
 }
 

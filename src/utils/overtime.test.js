@@ -207,6 +207,7 @@ describe("overtime / ZA helpers", () => {
       note: "Startwert ZA Tagesende 31.05.2026 lt. Mai-Lohnzettel",
     };
     const duplicate = {
+      id: 22,
       adjustment_date: "2026-06-02",
       hours: 24.5,
       note: "Startwert aktueller ZA-Stand",
@@ -229,5 +230,19 @@ describe("overtime / ZA helpers", () => {
     });
 
     expect(result.corrections).toBe(39.25);
+  });
+
+  it("counts real corrections independently of their notes, including on the start date", () => {
+    const employee = { ...buakEmployee, za_start_date: "2026-06-01" };
+    for (const note of ["Abgleich Oktober laut Lohnzettel", "Korrektur Mai 2027", "Korrektur 31.05.2027", "Startwert neuer Mitarbeiter", "", "Abgleich 01.06.2027"]) {
+      for (const adjustment_date of ["2026-06-01", "2026-10-31", "2027-05-31"]) {
+        const adjustment = { id: 100, adjustment_date, hours: 5, note };
+        expect(shouldCountZaAdjustment(adjustment, employee)).toBe(true);
+        expect(calculateZaBalanceForEmployee({ employee, from: adjustment_date, to: adjustment_date, adjustments: [adjustment] }).corrections).toBe(5);
+      }
+    }
+    expect(shouldCountZaAdjustment({ adjustment_date: "2026-05-31", hours: 5 }, employee)).toBe(false);
+    expect(shouldCountZaAdjustment({ id: 22, adjustment_date: "2026-06-02", note: "edited" }, employee)).toBe(false);
+    expect(shouldCountZaAdjustment({ id: 100, adjustment_date: "2026-06-02", note: "Startwert aktueller ZA-Stand" }, employee)).toBe(true);
   });
 });
