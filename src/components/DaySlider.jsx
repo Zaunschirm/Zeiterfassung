@@ -899,10 +899,15 @@ export default function DaySlider() {
     canEditTimeEntry({
       entry: row,
       currentEmployeeId,
-      isManager,
+      isManager: !!permissions.editAllTime,
       canEditOwnTime,
     });
-  const canDeleteEntry = (row) => !!row && isManager;
+  const canDeleteEntry = (row) => canEditTimeEntry({
+    entry: row,
+    currentEmployeeId,
+    isManager: !!permissions.deleteAllTime,
+    canEditOwnTime: !!permissions.deleteOwnTime,
+  });
 
   const buakSollHoursToday = selectedWorkDayDefaults?.requiredHours || 0;
   const holidayNameToday = useMemo(() => getHolidayName(date), [date]);

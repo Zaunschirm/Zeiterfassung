@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import TimeEntryEditDialog from "./TimeEntryEditDialog.jsx";
 import { getSession } from "../lib/session";
 import { deleteTimeEntry } from "../lib/timeEntries";
+import { hasPermission, canEditTimeEntry } from "../lib/permissions";
 import {
   getBuakWeekType,
   getBuakSollHoursForWeek,
@@ -427,6 +428,12 @@ export default function MonthlyOverview() {
   const isAdmin = role === "admin";
   const isManager = role === "admin" || role === "teamleiter";
   const isStaff = !isManager;
+  const canChangeRow = (entry, action) => canEditTimeEntry({
+    entry,
+    currentEmployeeId: session?.id,
+    isManager: hasPermission(session, `${action}AllTime`),
+    canEditOwnTime: hasPermission(session, `${action}OwnTime`),
+  });
   const isBuVwRole = (value) => {
     const normalized = String(value || "").trim().toLowerCase();
     return ["buchhaltung", "verwaltung", "bu/vw", "bu_vw", "buvw"].includes(normalized);
@@ -818,7 +825,7 @@ export default function MonthlyOverview() {
   const grouped = useMemo(() => {
     const g = {};
     for (const r of rows) {
-      const key = `${r.employee_name || r.employee_id}||${r.work_date}`;
+      const key = `${r.employee_id ?? r.employee_name}||${r.work_date}`;
       const mins = entryMinutes(r);
       const travel = getTravel(r);
 
@@ -850,7 +857,7 @@ export default function MonthlyOverview() {
     for (const r of grouped) {
       const wk = weekKey(r.work_date);
       const emp = r.employee_name || r.employee_id;
-      const key = `${emp}||${wk}`;
+      const key = `${r.employee_id ?? emp}||${wk}`;
 
       if (!w[key]) {
         w[key] = {
@@ -882,7 +889,7 @@ export default function MonthlyOverview() {
   const totalsByEmployee = useMemo(() => {
     const t = {};
     for (const r of grouped) {
-      const name = r.employee_name || r.employee_id;
+      const name = String(r.employee_id ?? r.employee_name);
       const hrs = h2(r._mins);
       const travelHrs = h2(r._travel);
       const ot = Math.max(hrs - 9, 0);
@@ -943,7 +950,7 @@ export default function MonthlyOverview() {
   }, [rows, projects]);
 
   function startEdit(row) {
-    if (!isManager) return;
+    if (!isManager || !canChangeRow(row, "edit")) return;
 
     const start = row.start_min ?? row.from_min ?? 0;
     const end = row.end_min ?? row.to_min ?? 0;
@@ -1011,6 +1018,7 @@ export default function MonthlyOverview() {
 
   async function saveEdit() {
     if (!isManager || !editId || !editState) return;
+    if (!canChangeRow(rows.find((row) => String(row.id) === String(editId)), "edit")) return;
     const oldRow = rows.find((r) => String(r.id) === String(editId));
 
     const from_m = hmToMin(editState.from_hm);
@@ -1063,6 +1071,7 @@ export default function MonthlyOverview() {
 
   async function deleteEntry(id) {
     if (!isManager) return;
+    if (!canChangeRow(rows.find((row) => String(row.id) === String(id)), "delete")) return;
     const targetRow = rows.find((r) => String(r.id) === String(id));
     try {
       await ensureMonthUnlocked(supabase, targetRow?.work_date || activeRange?.from);
@@ -3710,12 +3719,14 @@ export default function MonthlyOverview() {
                                     <button
                                       className="hbz-btn btn-small"
                                       onClick={() => startEdit(r)}
+                                      disabled={!canChangeRow(r, "edit")}
                                     >
                                       Bearbeiten
                                     </button>
                                     <button
                                       className="hbz-btn btn-small"
                                       onClick={() => deleteEntry(r.id)}
+                                      disabled={!canChangeRow(r, "delete")}
                                     >
                                       Löschen
                                     </button>
@@ -3785,12 +3796,14 @@ export default function MonthlyOverview() {
                                 <button
                                   className="hbz-btn btn-small"
                                   onClick={() => startEdit(r)}
+                                  disabled={!canChangeRow(r, "edit")}
                                 >
                                   Bearbeiten
                                 </button>
                                 <button
                                   className="hbz-btn btn-small"
                                   onClick={() => deleteEntry(r.id)}
+                                  disabled={!canChangeRow(r, "delete")}
                                 >
                                   Löschen
                                 </button>

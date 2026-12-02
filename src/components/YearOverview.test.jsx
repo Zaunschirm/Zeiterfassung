@@ -9,6 +9,21 @@ const summarize = (rows) => buildPayrollMonthlySummary(
 )[0];
 
 describe("payroll ZA accounting", () => {
+  it("keeps employees with the same name separate and uses their own work models", () => {
+    const employees = [{ id: 1, name: "Alex", work_time_model: "buak" }, { id: 2, name: "Alex", work_time_model: "verwaltung" }];
+    const result = buildPayrollMonthlySummary([
+      { employee_id: 1, employee_name: "Alter Name", work_date: "2026-02-09", start_min: 420, end_min: 960 },
+      { employee_id: 2, employee_name: "Alex", work_date: "2026-02-09", start_min: 420, end_min: 900 },
+    ], ["2026-02"], employees);
+    expect(result).toHaveLength(2);
+    expect(result.find((r) => r.employeeId === 1)).toMatchObject({ employee: "Alex", totalHours: 9, sollHours: 156 });
+    expect(result.find((r) => r.employeeId === 2)).toMatchObject({ employee: "Alex", totalHours: 8, sollHours: 144 });
+  });
+  it("does not export an unselected employee merely because their name matches", () => {
+    const result = buildPayrollMonthlySummary([{ employee_id: 2, employee_name: "Test", work_date: "2026-02-09", start_min: 420, end_min: 960 }], ["2026-02"], [employee]);
+    expect(result).toHaveLength(1);
+    expect(result[0].totalHours).toBe(0);
+  });
   it("credits paid ZA separately without inventing work hours or deducting it twice", () => {
     const result = summarize([{ absence_type: "za", za_hours: 9, start_min: 0, end_min: 0 }]);
     expect(result.totalHours).toBe(0);
