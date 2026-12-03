@@ -320,7 +320,11 @@ export default function App() {
       console.error("[App] Session save error:", e);
     }
 
-    navigate("/zeiterfassung", { replace: true });
+    if (location.pathname === "/bus-inventar" && new URLSearchParams(location.search).has("w")) {
+      navigate({ pathname: "/bus-inventar", search: location.search }, { replace: true });
+    } else {
+      navigate("/zeiterfassung", { replace: true });
+    }
   };
 
   const handleLogout = () => {
@@ -519,6 +523,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LoginPanel onLogin={handleLogin} />} />
           <Route path="/login" element={<LoginPanel onLogin={handleLogin} />} />
+          <Route path="/bus-inventar" element={<LoginPanel onLogin={handleLogin} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
