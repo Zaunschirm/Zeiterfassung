@@ -1,3 +1,35 @@
+import { getTimeEntryAbsenceKind } from './timeEntryAbsences.js';
+
+// Some older/imported audit records contain a complete row snapshot. Retain the
+// original record for traceability, but display its business meaning, not JSON.
+export function formatStoredAuditValue(field, value) {
+  if (value == null || value === '') return '—';
+  const text = String(value);
+  if (field !== 'Eintrag' || !text.trim().startsWith('{')) return text;
+  let row;
+  try { row = JSON.parse(text); } catch { return text; }
+  if (!row || typeof row !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(row.work_date || '')) return text;
+  const date = row.work_date.split('-').reverse().join('.');
+  const kind = getTimeEntryAbsenceKind(row);
+  if (kind) {
+    const hours = kind === 'ZA' && Number(row.za_hours) > 0
+      ? ` · ${Number(row.za_hours).toLocaleString('de-AT')} h` : '';
+    return `${kind} am ${date}${hours}`;
+  }
+  const toTime = minutes => `${String(Math.floor(Number(minutes || 0) / 60)).padStart(2, '0')}:${String(Number(minutes || 0) % 60).padStart(2, '0')}`;
+  const parts = [`Arbeit am ${date}`, `${toTime(row.start_min ?? row.from_min)}–${toTime(row.end_min ?? row.to_min)}`, `Pause ${Number(row.break_min || 0)} min`];
+  if (row.project_name) parts.push(String(row.project_name));
+  if (Number(row.travel_minutes || row.travel_min)) parts.push(`Fahrzeit ${Number(row.travel_minutes || row.travel_min)} min`);
+  if (row.note) parts.push(String(row.note));
+  return parts.join(' · ');
+}
+
+export function auditChangeLabel(row) {
+  const action = {create:'angelegt', update:'geändert', delete:'gelöscht'}[row?.change_type];
+  const field = auditFieldLabel(row?.field_name);
+  return action ? `${field} ${action}` : field;
+}
+
 export const AUDIT_FIELDS = [
   "project_id",
   "start_min",
