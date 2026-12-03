@@ -380,7 +380,6 @@ export default function WorkAssignments() {
   useEffect(() => {
     async function fetchEmployeesForAssignments() {
       const selectVariants = [
-        "id, name, role, active, disabled, is_test_employee, vacation_entitlement_days, urlaub_anspruch_tage, vacation_days",
         "id, name, role, active, disabled, is_test_employee, vacation_entitlement_days",
         "id, name, role, active, disabled, is_test_employee, urlaub_anspruch_tage",
         "id, name, role, active, disabled, is_test_employee, vacation_days",

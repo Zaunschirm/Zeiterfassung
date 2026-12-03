@@ -233,6 +233,8 @@ body::-webkit-scrollbar-thumb {
 
 .app-nav {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   padding: 9px 14px;
@@ -293,6 +295,7 @@ body::-webkit-scrollbar-thumb {
 
 .app-nav-center {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   border-radius: 999px;
   background: rgba(244, 232, 216, 0.7);
