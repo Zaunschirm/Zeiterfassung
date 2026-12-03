@@ -1,11 +1,16 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
-import App from "./App.jsx";
+import DesktopViewShell, { canChooseDesktopView, isDisplayFrame } from "./components/DesktopViewShell.jsx";
+import DisplayFrameBridge from "./components/DisplayFrameBridge.jsx";
 import "./styles.css";
 
+const App = lazy(() => import('./App.jsx'));
+const framed = isDisplayFrame();
+const desktop = canChooseDesktopView();
+
 // SW NUR in Production registrieren (verhindert leere Seite im Dev)
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (import.meta.env.PROD && !framed && "serviceWorker" in navigator) {
   import("./pwa-register.ts")
     .then((m) => m?.registerPWA && m.registerPWA())
     .catch(() => {});
@@ -13,8 +18,11 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
+    {desktop ? <DesktopViewShell /> : <Suspense fallback={<div className="app-root" role="status">Zeiterfassung wird geladen…</div>}>
+      <HashRouter>
+        {framed && <DisplayFrameBridge />}
+        <App />
+      </HashRouter>
+    </Suspense>}
   </React.StrictMode>
 );

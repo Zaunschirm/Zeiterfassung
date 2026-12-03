@@ -1,12 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase =
-  window.supabase ??
-  createClient(
-    import.meta.env.VITE_SUPABASE_URL,
-    import.meta.env.VITE_SUPABASE_ANON_KEY
-  );
+import { supabase } from "../lib/supabase";
+import { collectSupabaseRows } from "../utils/pagination";
+import { getNextCostCenter } from "../utils/costCenter";
 
 const emptyForm = {
   name: "",
@@ -17,28 +12,6 @@ const emptyForm = {
   client_contact: "",
   active: true,
 };
-
-function getNextCostCenter(projects = [], year = new Date().getFullYear()) {
-  const yearPrefix = String(year);
-  const existingNumbersForYear = [...new Set((projects || [])
-    .map((project) => String(project?.cost_center || "").trim())
-    .filter((value) => new RegExp(`^${yearPrefix}\\d{3,}$`).test(value))
-    .map((value) => Number(value.slice(yearPrefix.length)))
-    .filter((value) => Number.isSafeInteger(value) && value > 0))]
-    .sort((a, b) => a - b);
-
-  let lastSequentialNumber = 0;
-  for (const value of existingNumbersForYear) {
-    const isPlausibleNextNumber =
-      lastSequentialNumber === 0 || value <= lastSequentialNumber + 10;
-    if (!isPlausibleNextNumber) continue;
-    lastSequentialNumber = Math.max(lastSequentialNumber, value);
-  }
-
-  const nextNumber = lastSequentialNumber + 1;
-
-  return `${yearPrefix}${String(nextNumber).padStart(3, "0")}`;
-}
 
 function formatDateTime(value) {
   if (!value) return "—";
@@ -56,7 +29,8 @@ function formatDateTime(value) {
 export default function ProjectAdmin() {
   const [projects, setProjects] = useState([]);
   const [photoRows, setPhotoRows] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [editId, setEditId] = useState(null);
@@ -73,7 +47,7 @@ export default function ProjectAdmin() {
     fetchProjects();
   }, []);
 
-  const nextCostCenter = useMemo(() => getNextCostCenter(projects), [projects]);
+  const nextCostCenter = useMemo(() => projectsLoaded ? getNextCostCenter(projects) : "", [projects, projectsLoaded]);
 
   useEffect(() => {
     if (editId || !nextCostCenter) return;
@@ -101,34 +75,24 @@ export default function ProjectAdmin() {
 
   async function fetchProjects() {
     setLoading(true);
-
-    const [{ data: projectsData, error: projectsError }, { data: photosData, error: photosError }] =
-      await Promise.all([
-        supabase.from("projects").select("*").order("created_at", { ascending: false }),
-        supabase
-          .from("project_photos")
-          .select("id, project_id, created_at, taken_at")
-          .order("created_at", { ascending: false }),
+    try {
+      const [projectsResult, photosResult] = await Promise.allSettled([
+        collectSupabaseRows(() => supabase.from("projects").select("*").order("id")),
+        collectSupabaseRows(() => supabase.from("project_photos").select("id, project_id, created_at, taken_at").order("id")),
       ]);
-
-    if (projectsError) {
-      console.error(projectsError);
-      setMessage("❌ Fehler: " + projectsError.message);
+      if (projectsResult.status === "rejected") throw projectsResult.reason;
+      setProjects(projectsResult.value);
+      setProjectsLoaded(true);
+      if (photosResult.status === "fulfilled") setPhotoRows(photosResult.value);
+      else setMessage("Projekte geladen. Die Fotoübersicht konnte nicht geladen werden.");
+      return projectsResult.value;
+    } catch (error) {
+      setProjectsLoaded(false);
+      setMessage("❌ Projekte konnten nicht geladen werden. Bitte erneut laden. " + error.message);
+      return null;
+    } finally {
       setLoading(false);
-      return;
     }
-
-    if (photosError) {
-      console.error(photosError);
-      setMessage("❌ Fotos konnten nicht geladen werden: " + photosError.message);
-      setLoading(false);
-      return;
-    }
-
-    setProjects(projectsData || []);
-    setPhotoRows(photosData || []);
-    setLoading(false);
-    return projectsData || [];
   }
 
   const photoStats = useMemo(() => {
@@ -220,6 +184,7 @@ export default function ProjectAdmin() {
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (!projectsLoaded || loading || saving) return;
     setSaving(true);
     setMessage("");
 
@@ -232,6 +197,16 @@ export default function ProjectAdmin() {
       client_contact: form.client_contact?.trim() || null,
       active: !!form.active,
     };
+
+    const originalCostCenter = projects.find(project => String(project.id) === String(editId))?.cost_center;
+    const costCenterChanged = !editId || originalCostCenter !== payload.cost_center;
+    const costCenterExists = projects.some(project => String(project.id) !== String(editId)
+      && String(project.cost_center || "").trim() === payload.cost_center);
+    if (payload.cost_center && costCenterChanged && costCenterExists) {
+      setMessage("❌ Diese Kostenstelle ist bereits vergeben. Bitte eine freie Nummer verwenden.");
+      setSaving(false);
+      return;
+    }
 
     let res;
     if (editId) {
@@ -393,7 +368,7 @@ export default function ProjectAdmin() {
               <span>Projekt aktiv</span>
             </label>
 
-            <button className="save-btn" disabled={saving}>
+            <button className="save-btn" disabled={saving || loading || !projectsLoaded}>
               {saving
                 ? "Speichert…"
                 : editId
@@ -417,7 +392,8 @@ export default function ProjectAdmin() {
         </form>
       </div>
 
-      {message && <div className="project-note-box">{message}</div>}
+      {message && <div className="project-note-box" role="status">{message}</div>}
+      {!projectsLoaded && !loading && <button type="button" className="hbz-btn" onClick={() => { setMessage(""); fetchProjects(); }}>Projekte erneut laden</button>}
 
       <div className="project-overview-grid">
         <button type="button" className={`project-overview-card ${statusFilter === "all" ? "active" : ""}`} onClick={() => setStatusFilter("all")}><span>Alle Projekte</span><strong>{projectStats.total}</strong></button>

@@ -54,6 +54,13 @@ export default function AppUpdateNotice() {
   if (!latestVersion || dismissedVersion === latestVersion) return null;
 
   const reloadApp = () => {
+    // Refresh the PC view switcher together with its embedded app.
+    try {
+      if (window.parent !== window && window.parent.location.origin === window.location.origin) {
+        window.parent.location.reload();
+        return;
+      }
+    } catch (_) { /* A foreign embedding page cannot be accessed. */ }
     window.location.reload();
   };
 
