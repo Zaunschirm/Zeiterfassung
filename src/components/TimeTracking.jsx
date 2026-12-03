@@ -161,7 +161,7 @@ export default function TimeTracking() {
       try {
         let query = supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .limit(1);
 
         if (lookupCode) query = query.eq("code", lookupCode);
@@ -276,7 +276,7 @@ export default function TimeTracking() {
 
         const { data: emp } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .eq("active", true)
           .eq("disabled", false)
           .order("name", { ascending: true });

@@ -1,3 +1,4 @@
+import { isEmployedOn } from "../utils/employment";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
@@ -380,7 +381,7 @@ export default function WorkAssignments() {
   useEffect(() => {
     async function fetchEmployeesForAssignments() {
       const selectVariants = [
-        "id, name, role, active, disabled, is_test_employee, vacation_entitlement_days",
+        "id, name, role, active, disabled, is_test_employee, vacation_entitlement_days, employment_periods",
         "id, name, role, active, disabled, is_test_employee, urlaub_anspruch_tage",
         "id, name, role, active, disabled, is_test_employee, vacation_days",
         "id, name, role, active, disabled, is_test_employee",
@@ -659,6 +660,7 @@ export default function WorkAssignments() {
 
   async function addProjectToCell(employeeId, dateStr, projectId) {
     if (!canEditAssignments || !projectId) return;
+    if (!isEmployedOn(employees.find(e=>String(e.id)===String(employeeId)), dateStr)) { alert("Außerhalb des Beschäftigungszeitraums. Bitte Eintritt/Austritt prüfen."); return; }
 
     const status = dayStatusMap.get(dateStr) || getDayStatus(dateStr);
     if (status.isHoliday) {
@@ -752,6 +754,7 @@ export default function WorkAssignments() {
 
   async function onCellClick(employeeId, dateStr) {
     if (!canEditAssignments) return;
+    if (!isEmployedOn(employees.find(e=>String(e.id)===String(employeeId)), dateStr)) { alert("Außerhalb des Beschäftigungszeitraums. Bitte Eintritt/Austritt prüfen."); return; }
 
     if (selectedPlanMode === "nicht_da") {
       await setContractorUnavailable(employeeId, dateStr, true);
@@ -898,13 +901,13 @@ export default function WorkAssignments() {
     const before = vacationEntitlementDays(employee);
     const nextDays = roundVacationDays(before + Number(deltaDays));
 
-    const vacationColumn = Object.prototype.hasOwnProperty.call(employee, "vacation_entitlement_days")
-      ? "vacation_entitlement_days"
+    const vacationColumn = Object.prototype.hasOwnProperty.call(employee, "vacation_entitlement_days, employment_periods")
+      ? "vacation_entitlement_days, employment_periods"
       : Object.prototype.hasOwnProperty.call(employee, "urlaub_anspruch_tage")
         ? "urlaub_anspruch_tage"
         : Object.prototype.hasOwnProperty.call(employee, "vacation_days")
           ? "vacation_days"
-          : "vacation_entitlement_days";
+          : "vacation_entitlement_days, employment_periods";
 
     const { error: updateError } = await supabase
       .from("employees")
@@ -1608,7 +1611,8 @@ export default function WorkAssignments() {
                         const absenceRows = getTimeOffRows(employee.id, dateStr);
                         const cellKey = `${employee.id}__${dateStr}`;
                         const status = dayStatusMap.get(dateStr) || getDayStatus(dateStr);
-                        const isLocked = status.isHoliday;
+                        const outsideEmployment = !isEmployedOn(employee, dateStr);
+                        const isLocked = status.isHoliday || (outsideEmployment && cellRows.length === 0 && absenceRows.length === 0);
                         const isEmpty = cellRows.length === 0 && absenceRows.length === 0;
                         const cellStatusClass = isLocked
                           ? "workassign-cell-holiday"
@@ -1639,8 +1643,9 @@ export default function WorkAssignments() {
                             }}
                           >
                             <div className="workassign-cell-content">
+                              {outsideEmployment && !isEmpty && <small>Buchung außerhalb der Beschäftigung – prüfen</small>}
                               {isLocked ? (
-                                <div className="workassign-cell-locked">Feiertag<br /><strong>{status.holidayName}</strong></div>
+                                <div className="workassign-cell-locked">{outsideEmployment ? "Nicht beschäftigt" : <>Feiertag<br /><strong>{status.holidayName}</strong></>}</div>
                               ) : status.shortWeekFriday && cellRows.length === 0 && absenceRows.length === 0 ? (
                                 <div className="workassign-cell-shortfree-note">Kurzwoche frei<br /><small>überschreibbar</small></div>
                               ) : cellRows.length === 0 && absenceRows.length === 0 ? (
