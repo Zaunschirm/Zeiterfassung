@@ -3084,7 +3084,7 @@ export default function MonthlyOverview() {
               <summary>Offene Punkte im Monat</summary>
               {(payrollCloseout.check.missingResult?.missing || []).map((item, index) => <p key={index}><b>{item.employee || item.employee_name || item.name || getEmployeeNameById(item.employee_id)}</b>: {(item.dates || []).map(formatDateAT).join(", ")}</p>)}
               {(payrollCloseout.check.warnings || []).map((item, index) => <p key={`w-${index}`}><b>{item.employee}</b> · {formatDateAT(item.date)}: {item.text}</p>)}
-              {(payrollCloseout.pendingRequests || []).map((item) => <p key={item.id}><b>{getEmployeeNameById(item.employee_id)}</b>: {item.entry_type} · {formatDateAT(item.from_date)} – {formatDateAT(item.to_date)} · <a href="/urlaub">Antrag prüfen</a></p>)}
+              {(payrollCloseout.pendingRequests || []).map((item) => <p key={item.id}><b>{getEmployeeNameById(item.employee_id)}</b>: {item.entry_type} · {formatDateAT(item.from_date)} – {formatDateAT(item.to_date)} · <a href="#/urlaub">Antrag prüfen</a></p>)}
               {!closeoutBlockers(payrollCloseout.check, payrollCloseout.pendingRequests).length && !payrollCloseout.check.warnings?.length && <p>Keine offenen Punkte gefunden.</p>}
             </details>}
             <div className="month-main-subtitle">

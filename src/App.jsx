@@ -60,6 +60,7 @@ function apiUrl(path) {
 }
 
 export default function App() {
+  const [sessionLoading, setSessionLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [role, setRole] = useState(null);
@@ -127,6 +128,8 @@ export default function App() {
       } catch (e) {
         console.error("[App] Session load error:", e);
         clearSession();
+      } finally {
+        if (mounted) setSessionLoading(false);
       }
     }
 
@@ -358,6 +361,8 @@ export default function App() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [location.pathname]);
+
+  if (sessionLoading) return <div className="app-root" role="status">Anmeldung wird geprüft…</div>;
 
   return (
     <div className="app-root">
