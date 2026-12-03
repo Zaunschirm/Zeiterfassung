@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import { getWeatherFinalLabel } from "../utils/weather";
 import { ensureMonthUnlocked } from "../utils/monthLock";
 import { deleteTimeEntry } from "../lib/timeEntries";
+import { formatStoredAuditValue } from "../utils/timeAudit";
 
 const toHM = (mins = 0) =>
   `${String(Math.floor((mins ?? 0) / 60)).padStart(2, "0")}:${String(
@@ -285,8 +286,8 @@ export default function EntryTable({ date, currentUser = null, isAdmin = false }
                     <td>{formatDateTimeAT(a.changed_at)}</td>
                     <td>{a.change_type === "create" ? "Erstellt" : a.change_type === "delete" ? "Gelöscht" : "Geändert"}</td>
                     <td>{fieldLabel(a.field_name)}</td>
-                    <td>{a.old_value || "—"}</td>
-                    <td>{a.new_value || "—"}</td>
+                    <td>{formatStoredAuditValue(a.field_name, a.old_value)}</td>
+                    <td>{formatStoredAuditValue(a.field_name, a.new_value)}</td>
                   </tr>
                 ))}
               </tbody>

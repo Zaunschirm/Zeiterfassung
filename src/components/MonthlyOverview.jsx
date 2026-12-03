@@ -32,6 +32,8 @@ import {
 import {
   auditDisplayValue,
   auditFieldLabel,
+  auditChangeLabel,
+  formatStoredAuditValue,
   buildAuditEntrySummary,
   buildDeleteAuditRows,
   buildUpdateAuditRows,
@@ -1345,6 +1347,7 @@ export default function MonthlyOverview() {
 
   const formatAuditValueForCheck = (field, value) => {
     if (value == null || value === "") return "—";
+    if (field === "Eintrag") return formatStoredAuditValue(field, value);
     if (["start_min", "end_min", "from_min", "to_min"].includes(field)) return toHM(Number(value) || 0);
     if (["break_min", "travel_minutes", "travel_min"].includes(field)) return `${Number(value) || 0} min`;
     if (["private_pkw_km", "private_car_km"].includes(field)) return `${parsePrivatePkwKm(value).toLocaleString("de-AT")} km`;
@@ -3676,13 +3679,14 @@ export default function MonthlyOverview() {
               {(payrollCheck.auditRows || []).length > 0 && (
                 <div className="month-table-wrap" style={{ marginTop: 14 }}>
                   <div className="month-card-title">Änderungen der letzten 45 Tage</div>
-                  <table className="month-table">
+                  <p className="help" style={{padding:'0 12px'}}>Dieser Verlauf dokumentiert die Änderungen. Gelöschte Buchungen sind nicht mehr in den Stunden- und Urlaubssummen enthalten.</p>
+                  <table className="month-table time-audit-table">
                     <thead>
                       <tr>
                         <th>Zeitpunkt</th>
                         <th>Mitarbeiter</th>
                         <th>Geändert von</th>
-                        <th>Feld</th>
+                        <th>Änderung</th>
                         <th>Alt</th>
                         <th>Neu</th>
                       </tr>
@@ -3692,10 +3696,12 @@ export default function MonthlyOverview() {
                         <tr key={a.id || `${a.entry_id}-${a.changed_at}-${a.field_name}`}>
                           <td>{formatDateTimeAT(a.changed_at)}</td>
                           <td>{getEmployeeNameById(a.employee_id)}</td>
-                          <td>{getEmployeeNameById(a.changed_by)}</td>
-                          <td>{auditFieldLabel(a.field_name || a.change_type)}</td>
+                          <td>{employees.find(e => String(e.id) === String(a.changed_by))?.name || a.changed_by || '—'}</td>
+                          <td>{auditChangeLabel(a)}</td>
                           <td>{formatAuditValueForCheck(a.field_name, a.old_value)}</td>
-                          <td>{formatAuditValueForCheck(a.field_name, a.new_value)}</td>
+                          <td>{a.change_type === 'delete' ? 'Gelöscht' : formatAuditValueForCheck(a.field_name, a.new_value)}
+                            {a.note && <div className="help" style={{marginTop:4}}>{a.note}</div>}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

@@ -35,6 +35,7 @@ const formatDateWithWeekday = (value) => {
 import {
   auditDisplayValue,
   auditFieldLabel,
+  formatStoredAuditValue,
   buildAuditEntrySummary,
   buildCreateAuditRows,
   buildDeleteAuditRows,
@@ -2572,8 +2573,8 @@ onClick={applySonderurlaubDefaults}
                             : "Geändert"}
                         </td>
                         <td>{auditFieldLabel(a.field_name)}</td>
-                        <td>{a.old_value || "—"}</td>
-                        <td>{a.new_value || "—"}</td>
+                        <td>{formatStoredAuditValue(a.field_name, a.old_value)}</td>
+                        <td>{formatStoredAuditValue(a.field_name, a.new_value)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2643,8 +2644,8 @@ onClick={applySonderurlaubDefaults}
                             : "Geändert"}
                         </td>
                         <td>{auditFieldLabel(a.field_name)}</td>
-                        <td>{a.old_value || "—"}</td>
-                        <td>{a.new_value || "—"}</td>
+                        <td>{formatStoredAuditValue(a.field_name, a.old_value)}</td>
+                        <td>{formatStoredAuditValue(a.field_name, a.new_value)}</td>
                       </tr>
                     ))}
                   </tbody>
