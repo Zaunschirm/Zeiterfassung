@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import VehicleLabel from "./VehicleLabel.jsx";
+import { parseVehicleToolId } from "../lib/vehicleLabel.js";
 import { supabase } from "../lib/supabase";
 import "./VehicleInventory.css";
 
@@ -15,6 +18,9 @@ async function fetchInventoryTools() {
 }
 
 export default function VehicleInventory() {
+  const [params, setParams] = useSearchParams();
+  const scanId = parseVehicleToolId(params.get("w"));
+  const [labelId, setLabelId] = useState(null);
   const [inventory, setInventory] = useState(null);
   const [selected, setSelected] = useState(null);
   const [destination, setDestination] = useState("");
@@ -57,11 +63,16 @@ export default function VehicleInventory() {
 
   const vans = inventory?.vans ?? [];
   const tools = inventory?.tools ?? [];
+  const scannedTool = scanId ? tools.find((tool) => tool.id === scanId) : null;
+  const scannedVan = vans.find((van) => van.id === scannedTool?.vehicle_id);
+  const labelTool = tools.find((tool) => tool.id === labelId);
+  const labelVan = vans.find((van) => van.id === labelTool?.vehicle_id);
   const selectedVan = vans.find((van) => van.id === selected);
   const currentTools = tools.filter((item) => item.vehicle_id === selected);
   const targetVan = vans.find((van) => String(van.id) === (destination || String(selected ?? "")));
 
   function chooseVan(van) {
+    setLabelId(null);
     setSelected(van.id);
     if (!editing) setDestination(String(van.id));
   }
@@ -110,6 +121,13 @@ export default function VehicleInventory() {
       </header>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {scanId && inventory && !scannedTool && <p role="status">Dieses Werkzeug wurde nicht gefunden.</p>}
+      {scannedTool && scannedVan && <section className="hbz-card" aria-label="Gescanntes Werkzeug">
+        <h2>{scannedTool.name}</h2>
+        <p>Aktueller Bus: <strong>{scannedVan.name}</strong></p>
+        <button type="button" className="hbz-btn" onClick={() => { chooseVan(scannedVan); setParams({}, { replace: true }); }}>In diesem Bus ansehen</button>
+      </section>}
+      {labelTool && labelVan && <VehicleLabel tool={labelTool} busName={labelVan.name} onClose={() => setLabelId(null)} />}
       {vans.length > 0 && (
         <form className="hbz-card vehicle-inventory-form" aria-label="Werkzeug zuordnen" onSubmit={save}>
           <h2>{editing ? "Werkzeug bearbeiten" : "Werkzeug hinzufügen"}</h2>
@@ -144,11 +162,14 @@ export default function VehicleInventory() {
           <ul className="vehicle-inventory-tools">
             {currentTools.map((item) => <li key={item.id}>
               <span>{item.name}</span>
+              <div className="vehicle-label-actions">
+              <button type="button" className="hbz-btn" onClick={() => setLabelId(item.id)} aria-label={`Etikett für ${item.name} erstellen`}>Etikett erstellen</button>
               <button type="button" className="hbz-btn" onClick={() => {
                 setName(item.name); setDestination(String(item.vehicle_id)); setEditing(item.id);
                 setNotice("");
                 document.getElementById("vehicle-tool-name")?.focus();
               }} disabled={busy} aria-label={`${item.name} bearbeiten oder verschieben`}>Bearbeiten</button>
+              </div>
             </li>)}
           </ul>
         )}
