@@ -48,6 +48,7 @@ export default function NavBar({ onLogout, currentUser, role }) {
     { to: "/regieberichte", label: "Regieberichte" },
     { to: "/bautagesberichte", label: "Bautagesberichte" },
     { to: "/lagerverwaltung", label: "Lagerverwaltung" },
+    { to: "/bus-inventar", label: "Bus-Inventar" },
     ...(isAdmin ? [{ to: "/abrechnung", label: "Abrechnung" }] : []),
   ];
 

@@ -1,0 +1,13 @@
+.vehicle-inventory { display: grid; gap: 1rem; max-width: 860px; margin-inline: auto; }
+.vehicle-inventory h1, .vehicle-inventory h2 { margin: 0 0 .4rem; }
+.vehicle-inventory .hbz-btn { min-height: 44px; }
+.vehicle-inventory-form { display: grid; gap: .65rem; }
+.vehicle-inventory-form label { display: grid; gap: .3rem; }
+.vehicle-inventory-form input, .vehicle-inventory-form select { min-height: 44px; width: 100%; font-size: 1rem; }
+.vehicle-inventory-list-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.vehicle-inventory-vans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin-top: .75rem; }
+.vehicle-inventory-vans button { display: flex; flex-direction: column; align-items: center; }
+.vehicle-inventory-vans button[aria-pressed=true] { color: white; background: #664528; border-color: #664528; }
+.vehicle-inventory-tools { list-style: none; padding: 0; margin: 0; }
+.vehicle-inventory-tools li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-top: 1px solid #d3c3b4; overflow-wrap: anywhere; }
+@media (max-width: 580px) { .vehicle-inventory-vans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
