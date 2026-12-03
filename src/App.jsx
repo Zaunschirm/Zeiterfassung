@@ -84,7 +84,7 @@ export default function App() {
   useEffect(() => {
     let current = true;
     setVehicleInventoryAccess(null);
-    if (loggedIn && isAdmin && currentUser?.id != null) {
+    if (loggedIn && currentUser?.id != null) {
       const employeeId = String(currentUser.id);
       (async () => {
         try {
@@ -96,10 +96,10 @@ export default function App() {
       })();
     }
     return () => { current = false; };
-  }, [loggedIn, isAdmin, currentUser?.id]);
+  }, [loggedIn, currentUser?.id]);
 
   const hasInventoryDecision = vehicleInventoryAccess?.employeeId === String(currentUser?.id);
-  const canUseVehicleInventory = isAdmin && hasInventoryDecision && vehicleInventoryAccess.allowed;
+  const canUseVehicleInventory = hasInventoryDecision && vehicleInventoryAccess.allowed;
   const pendingTimeOffSummary = useMemo(() => {
     return pendingTimeOffRequests.reduce(
       (summary, request) => {
@@ -503,7 +503,7 @@ export default function App() {
                 <Route path="/bautagesberichte" element={<DailySiteReports />} />
                 <Route path="/lagerverwaltung" element={<InventoryLauncher currentUser={currentUser} role={role} />} />
                 <Route path="/bus-inventar" element={canUseVehicleInventory ? <VehicleInventory /> :
-                  isAdmin && !hasInventoryDecision ? <p role="status">Inventar-Zugriff wird geprüft …</p> :
+                  !hasInventoryDecision ? <p role="status">Inventar-Zugriff wird geprüft …</p> :
                   <Navigate to="/zeiterfassung" replace />} />
                 <Route path="/urlaub" element={<VacationEntry currentUser={currentUser} />} />
                 <Route path="/mitarbeiter" element={canManageEmployees ? <EmployeeList /> : <Navigate to="/zeiterfassung" replace />} />
