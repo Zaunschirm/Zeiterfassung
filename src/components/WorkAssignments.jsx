@@ -901,13 +901,13 @@ export default function WorkAssignments() {
     const before = vacationEntitlementDays(employee);
     const nextDays = roundVacationDays(before + Number(deltaDays));
 
-    const vacationColumn = Object.prototype.hasOwnProperty.call(employee, "vacation_entitlement_days, employment_periods")
-      ? "vacation_entitlement_days, employment_periods"
+    const vacationColumn = Object.prototype.hasOwnProperty.call(employee, "vacation_entitlement_days")
+      ? "vacation_entitlement_days"
       : Object.prototype.hasOwnProperty.call(employee, "urlaub_anspruch_tage")
         ? "urlaub_anspruch_tage"
         : Object.prototype.hasOwnProperty.call(employee, "vacation_days")
           ? "vacation_days"
-          : "vacation_entitlement_days, employment_periods";
+          : "vacation_entitlement_days";
 
     const { error: updateError } = await supabase
       .from("employees")
