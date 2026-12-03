@@ -1,3 +1,4 @@
+import { formatEmploymentPeriods, isEmployedOn } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
@@ -377,7 +378,7 @@ export default function YearOverview() {
       try {
         const { data: e } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name");
 
         const visibleEmployees = filterEmployeesForCurrentUser(e || []);
@@ -1336,6 +1337,13 @@ export default function YearOverview() {
           margin: { left: 40, right: 40 },
         });
 
+        y = (doc.lastAutoTable?.finalY || y) + 16;
+        autoTable(doc, {
+          head: [["Mitarbeiter", "Beschäftigungszeiträume (Eintritt bis Austritt)", "Buchungen außerhalb – prüfen"]],
+          body: employees.filter(e => isPayrollExportEmployee(e) && pdfOptions.selectedEmployeeCodes.includes(e.code)).map(e => [e.name || e.code, formatEmploymentPeriods(e), [...new Set(selectedRows.filter(r=>String(r.employee_id)===String(e.id) && !isEmployedOn(e,r.work_date)).map(r=>formatDateAT(r.work_date)))].join(", ") || "—"]),
+          startY: y, margin: { left: 40, right: 40 },
+          styles: { fontSize: 9, cellPadding: 4 }, headStyles: { fillColor: [123, 74, 45] },
+        });
         y = (doc.lastAutoTable?.finalY || y) + 16;
         const payrollHolidayRows = payrollSummary.flatMap((row) =>
           (row.holidayRows || []).map((h) => [

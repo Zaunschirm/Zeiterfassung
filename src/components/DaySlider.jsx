@@ -1,3 +1,4 @@
+import { isEmployedOn, hasEmploymentInRange } from "../utils/employment";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
@@ -277,7 +278,7 @@ export default function DaySlider() {
       try {
         let query = supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .limit(1);
 
         if (session?.code) query = query.eq("code", session.code);
@@ -353,7 +354,7 @@ export default function DaySlider() {
       try {
         const { data, error } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .eq("active", true)
           .eq("disabled", false)
           .order("name", { ascending: true });
@@ -918,7 +919,7 @@ export default function DaySlider() {
     const checkEmployees = (employees || [])
       // Deaktiviert = nicht mehr in der Tageskontrolle prüfen.
       // Mitarbeiter sehen aus Datenschutzgründen nur ihren eigenen Status.
-      .filter((emp) => emp?.active !== false && emp?.disabled !== true)
+      .filter((emp) => hasEmploymentInRange(emp, date, date))
       .filter((emp) => canViewAllTeamStatus || String(emp?.id || "") === String(ownId || ""))
       .sort((a, b) => String(a?.name || "").localeCompare(String(b?.name || ""), "de"));
 
@@ -944,7 +945,7 @@ export default function DaySlider() {
 
       if (empSollHours <= 0) {
         status = "not_required";
-        label = "frei laut Modell";
+        label = isEmployedOn(emp, date) ? "frei laut Modell" : "nicht beschäftigt";
         icon = "⚪";
       } else if (hasUrlaub) {
         status = "urlaub";

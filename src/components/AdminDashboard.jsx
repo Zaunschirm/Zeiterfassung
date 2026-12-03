@@ -24,6 +24,7 @@ const backupTables = [
   { table: "time_entry_audit_log", label: "stunden_aenderungen" },
   { table: "time_off_requests", label: "abwesenheitsantraege" },
   { table: "employees", label: "mitarbeiter" },
+  { table: "employee_employment_audit", label: "beschaeftigung_aenderungen" },
   { table: "projects", label: "projekte" },
   { table: "work_assignments", label: "arbeitseinteilung" },
   { table: "regie_reports", label: "regieberichte" },
@@ -58,7 +59,7 @@ async function fetchAllRows(table) {
   const pageSize = 1000;
   const rows = [];
   for (let from = 0; from < 100000; from += pageSize) {
-    const { data, error } = await supabase.from(table).select("*").range(from, from + pageSize - 1);
+    const { data, error } = await supabase.from(table).select(table === "employees" ? "id,code,name,role,active,disabled,permissions,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,include_in_payroll_export,vacation_entitlement_days,is_test_employee,show_in_daily_check,created_at,updated_at" : "*").range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
     rows.push(...(data || []));
     if (!data || data.length < pageSize) break;

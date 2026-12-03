@@ -1,3 +1,4 @@
+import { isEmployedOn } from "./employment.js";
 import { getEmployeeSollHoursForDay, getHolidayName, getIsoWeekday } from "./time.js";
 
 const LONG_DAY_HOURS = 12;
@@ -53,6 +54,7 @@ export function validateTimeEntry({ date, employee, entry, existingEntries = [] 
   const isAbsence = hasAbsenceNote(entry) || Number(entry?.za_hours || 0) > 0;
 
   if (!workDate) errors.push("Datum fehlt.");
+  if (workDate && !isEmployedOn(employee, workDate)) warnings.push('Buchung außerhalb der hinterlegten Beschäftigungszeiträume. Eintritt/Austritt oder Buchung prüfen.');
   if (end <= start) errors.push("Ende muss nach Start liegen.");
   if (pause < 0) errors.push("Pause darf nicht negativ sein.");
   if (travel < 0) errors.push("Fahrzeit darf nicht negativ sein.");

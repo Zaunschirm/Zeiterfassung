@@ -436,7 +436,7 @@ export default function VacationEntry({ currentUser = null } = {}) {
       try {
         const { data, error } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name", { ascending: true });
         if (error) throw error;
 
@@ -552,7 +552,7 @@ export default function VacationEntry({ currentUser = null } = {}) {
       if (missingEmployeeIds.length > 0) {
         const { data: extraEmployees, error: employeeError } = await supabase
           .from("employees")
-          .select("id, name, code, active, disabled, role, is_test_employee, vacation_entitlement_days, za_start_date")
+          .select("id, name, code, active, disabled, role, is_test_employee, vacation_entitlement_days, za_start_date, employment_periods")
           .in("id", missingEmployeeIds);
         if (employeeError) throw employeeError;
         setTimeOffRequestEmployees(extraEmployees || []);

@@ -9,6 +9,9 @@ import {
 import { collectPaginatedRows } from "../utils/pagination";
 import { encodePin, isValidPin } from "../utils/pinAuth";
 import { buildZaStatement } from "../utils/zaStatement";
+import { employmentPeriods, formatEmploymentPeriods, validateEmploymentPeriods, isEmployedOn } from "../utils/employment";
+import EmploymentPeriodsEditor from "./EmploymentPeriodsEditor";
+import { getUserPermissions } from "../lib/permissions";
 
 const PERMISSION_OPTIONS = [
   { key: "writeOwnTime", label: "Eigene Stunden schreiben" },
@@ -55,14 +58,8 @@ function roleLabel(role) {
   return ROLE_OPTIONS.find((r) => r.value === key)?.label || role || "Mitarbeiter";
 }
 
-function normalizePermissions(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { ...EMPTY_PERMISSIONS };
-  }
-  return {
-    ...EMPTY_PERMISSIONS,
-    ...value,
-  };
+function normalizePermissions(value, role) {
+  return getUserPermissions({ role, permissions: value && typeof value === 'object' && !Array.isArray(value) ? value : {} });
 }
 
 function permissionSummary(permissions) {
@@ -169,6 +166,7 @@ export default function EmployeeList() {
   const [workTimeModel, setWorkTimeModel] = useState("buak");
   const [workTimeSettings, setWorkTimeSettings] = useState(() => normalizeWorkTimeSettings(DEFAULT_OFFICE_WORK_TIME_SETTINGS));
   const [zaStartDate, setZaStartDate] = useState("");
+  const [periods, setPeriods] = useState([]);
   const [includeInZaAccount, setIncludeInZaAccount] = useState(true);
   const [includeInPayrollExport, setIncludeInPayrollExport] = useState(true);
   const [isTestEmployee, setIsTestEmployee] = useState(false);
@@ -225,7 +223,7 @@ export default function EmployeeList() {
 
       const included = isZaAccountEnabled(emp);
       const startDate = emp.za_start_date || firstEntryDate;
-      const endDate = emp.disabled
+      const endDate = emp.disabled && !employmentPeriods(emp).length
         ? minDate(lastEntryDate || accountEndDate, accountEndDate)
         : accountEndDate;
       const countedAdjustments = (adjustmentsByEmployee.get(empId) || []).filter(
@@ -436,7 +434,7 @@ export default function EmployeeList() {
 
     const { data, error } = await supabase
       .from("employees")
-      .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+      .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
       .order("name", { ascending: true });
 
     setLoading(false);
@@ -448,7 +446,7 @@ export default function EmployeeList() {
 
     const nextRows = (data || []).map((row) => ({
       ...row,
-      permissions: normalizePermissions(row.permissions),
+      permissions: normalizePermissions(row.permissions, row.role),
       include_in_za_account: row.include_in_za_account !== false,
       include_in_payroll_export: row.include_in_payroll_export !== false,
     }));
@@ -620,11 +618,12 @@ export default function EmployeeList() {
     setCode(row.code || "");
     const nextModel = row.work_time_model || (String(row.role || "").toLowerCase() === "buchhaltung" ? "verwaltung" : "buak");
     setRole(row.role || "mitarbeiter");
-    setPermissions(normalizePermissions(row.permissions));
+    setPermissions(normalizePermissions(row.permissions, row.role));
     setShowInDailyCheck(row.show_in_daily_check !== false);
     setWorkTimeModel(nextModel);
     setWorkTimeSettings(normalizeWorkTimeSettings(row.work_time_settings, nextModel));
     setZaStartDate(row.za_start_date || "");
+    setPeriods(employmentPeriods(row).map(p=>({...p})));
     setIncludeInZaAccount(row.include_in_za_account !== false);
     setIncludeInPayrollExport(row.include_in_payroll_export !== false);
     setIsTestEmployee(row.is_test_employee === true);
@@ -640,6 +639,7 @@ export default function EmployeeList() {
     setWorkTimeModel("buak");
     setWorkTimeSettings(normalizeWorkTimeSettings(DEFAULT_OFFICE_WORK_TIME_SETTINGS, "verwaltung"));
     setZaStartDate("");
+    setPeriods([]);
     setIncludeInZaAccount(true);
     setIncludeInPayrollExport(true);
     setIsTestEmployee(false);
@@ -678,6 +678,8 @@ export default function EmployeeList() {
 
     try {
       let error;
+      const periodError = validateEmploymentPeriods(periods);
+      if (periodError) throw new Error(periodError);
 
       const payload = {
         name,
@@ -688,6 +690,7 @@ export default function EmployeeList() {
         work_time_model: role === "buchhaltung" && workTimeModel === "buak" ? "verwaltung" : workTimeModel,
         work_time_settings: workTimeModel === "buak" ? null : workTimeSettings,
         za_start_date: zaStartDate || null,
+        employment_periods: [...periods].sort((a,b)=>a.from.localeCompare(b.from)).map(p=>({from:p.from,to:p.to || null})),
         include_in_za_account: isTestEmployee ? false : includeInZaAccount,
         include_in_payroll_export: isTestEmployee ? false : includeInPayrollExport,
         is_test_employee: isTestEmployee,
@@ -787,7 +790,7 @@ export default function EmployeeList() {
           </div>
 
           <div>
-            <label className="hbz-label">Eintrittsdatum / Anmeldedatum</label>
+            <label className="hbz-label">Beginn der ZA-Berechnung</label>
             <input
               type="date"
               className="hbz-input"
@@ -799,6 +802,7 @@ export default function EmployeeList() {
             </div>
           </div>
 
+          <EmploymentPeriodsEditor periods={periods} onChange={setPeriods} />
           <div>
             <label className="hbz-label">ZA-Konto</label>
             <label className="employee-control-check" style={{ marginTop: 6 }}>
@@ -1231,7 +1235,7 @@ export default function EmployeeList() {
                 <tr>
                   <th style={{ width: "18%" }}>Mitarbeiter</th>
                   <th style={{ width: "19%" }}>Rolle / Modell</th>
-                  <th style={{ width: "15%" }}>Eintritt / ZA</th>
+                  <th style={{ width: "25%" }}>Beschäftigung / ZA</th>
                   <th style={{ width: "16%" }}>Status</th>
                   <th style={{ width: "17%" }}>Rechte</th>
                   <th className="num" style={{ width: "15%" }}>Aktionen</th>
@@ -1264,8 +1268,10 @@ export default function EmployeeList() {
                       <strong>{roleLabel(r.role)}</strong>
                       <div className="help" style={{ marginTop: 3 }}>{modelLabel}</div>
                     </td>
-                    <td data-label="Eintritt / ZA">
-                      <strong>{r.za_start_date || "—"}</strong>
+                    <td data-label="Beschäftigung / ZA">
+                      <strong>{formatEmploymentPeriods(r)}</strong>
+                      {employmentPeriods(r).length > 0 && <div className="help">{isEmployedOn(r, new Date().toLocaleDateString('en-CA')) ? 'Aktuell beschäftigt' : 'Aktuell außerhalb der Beschäftigung'}</div>}
+                      <div className="help">ZA-Beginn: {r.za_start_date || 'ab erstem Eintrag'}</div>
                       <div className="help" style={{ marginTop: 3 }}>
                         {zaEnabled ? `ZA-Stand ${formatHours(zaBalance?.balance || 0)}` : "ZA nicht geführt"}
                       </div>

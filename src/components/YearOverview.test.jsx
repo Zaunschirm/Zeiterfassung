@@ -9,6 +9,12 @@ const summarize = (rows) => buildPayrollMonthlySummary(
 )[0];
 
 describe("payroll ZA accounting", () => {
+  it("restricts monthly payroll targets to employment periods and retains actual entries", () => {
+    const result=buildPayrollMonthlySummary([{employee_id:1,work_date:'2026-02-16',start_min:480,end_min:960,break_min:0}], ['2026-02'],
+      [{id:1,name:'Test',work_time_model:'verwaltung',employment_periods:[{from:'2026-02-09',to:'2026-02-13'}]}])[0];
+    expect(result.sollHours).toBe(36);
+    expect(result.totalHours).toBe(8);
+  });
   it("keeps employees with the same name separate and uses their own work models", () => {
     const employees = [{ id: 1, name: "Alex", work_time_model: "buak" }, { id: 2, name: "Alex", work_time_model: "verwaltung" }];
     const result = buildPayrollMonthlySummary([

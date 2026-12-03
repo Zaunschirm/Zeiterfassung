@@ -1,3 +1,4 @@
+import { isEmployedOn } from "./employment.js";
 import { getEmployeeSollHoursForDay, getHolidayName } from "./time.js";
 import {
   isSchoolEntry as isSchoolAbsence,
@@ -140,6 +141,7 @@ export function buildZaDayMap(entries = []) {
 
 export function calculateZaDailyChange({ day, employee, date, neutralizeHolidays = true }) {
   const currentDay = day || { worked: 0, usedZa: 0, hasZa: false, hasPaidAbsence: false, hasNeutralAbsence: false };
+  if (!isEmployedOn(employee, date)) return { date, worked: roundHours(currentDay.worked), soll: 0, usedZa: 0, generated: 0, entryStatus: 'outside_employment', isMissingEntry: false };
   const soll = Number(getEmployeeSollHoursForDay(employee, date)) || 0;
   const zaFallback = currentDay.hasZa && currentDay.usedZa <= 0 ? soll : currentDay.usedZa;
   const isHoliday = neutralizeHolidays && !!getHolidayName(date);

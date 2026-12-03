@@ -1,3 +1,4 @@
+import { hasEmploymentInRange, isEmployedOn, formatEmploymentPeriods } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import TimeEntryEditDialog from "./TimeEntryEditDialog.jsx";
@@ -420,7 +421,7 @@ const getPureWorkMinutes = (r) => {
 };
 
 const isActiveEmployee = (e) => e?.disabled !== true && e?.active !== false;
-const isPayrollExportEmployee = (e) => isActiveEmployee(e) && e?.include_in_payroll_export !== false;
+const isPayrollExportEmployee = (e, range) => e?.include_in_payroll_export !== false && hasEmploymentInRange(e, range.from, range.to);
 
 // ---------- Component ----------
 export default function MonthlyOverview() {
@@ -538,14 +539,7 @@ export default function MonthlyOverview() {
     return map;
   }, [employees]);
 
-  const payrollCandidateEmployees = useMemo(
-    () =>
-      employees
-        .filter(isPayrollExportEmployee)
-        .filter((employee) => !isTestEmployee(employee))
-        .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || "")),
-    [employees]
-  );
+
 
 
   useEffect(() => {
@@ -553,7 +547,7 @@ export default function MonthlyOverview() {
       if (isManager) {
         const { data, error } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name", { ascending: true });
 
         if (!error) {
@@ -575,7 +569,7 @@ export default function MonthlyOverview() {
       } else {
         const { data, error } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .eq("code", session?.code)
           .limit(1)
           .maybeSingle();
@@ -721,6 +715,29 @@ export default function MonthlyOverview() {
       monthList: [ym],
     };
   }, [closeoutMonth, previousMonthStr, currentYear]);
+  const [payrollRecordedIds, setPayrollRecordedIds] = useState([]);
+  const [payrollRecordedLoading, setPayrollRecordedLoading] = useState(true);
+  const [payrollRecordedError, setPayrollRecordedError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setPayrollRecordedLoading(true);
+    setPayrollRecordedError('');
+    collectSupabaseRows(() => supabase.from('time_entries').select('id,employee_id')
+      .gte('work_date', payrollCheckRange.from).lte('work_date', payrollCheckRange.to).order('id'))
+      .then(data => { if (!cancelled) setPayrollRecordedIds([...new Set(data.map(r=>String(r.employee_id)))]); })
+      .catch(() => { if (!cancelled) setPayrollRecordedError('Buchungen des Abschlussmonats konnten nicht vollständig geprüft werden. Bitte neu laden.'); })
+      .finally(() => { if (!cancelled) setPayrollRecordedLoading(false); });
+    return () => { cancelled = true; };
+  }, [payrollCheckRange]);
+  const payrollCandidateEmployees = useMemo(
+    () =>
+      employees
+        .filter(e => e?.include_in_payroll_export !== false && (isPayrollExportEmployee(e, payrollCheckRange) || payrollRecordedIds.includes(String(e.id))))
+        .filter((employee) => !isTestEmployee(employee))
+        .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || "")),
+    [employees, payrollCheckRange, payrollRecordedIds]
+  );
+
 
   const monthLockRange = useMemo(() => {
     const range = getMonthRange(monthLockMonth);
@@ -1167,7 +1184,7 @@ export default function MonthlyOverview() {
 
   async function getMissingEntriesForRange(range, employeesOverride = null) {
     const activeEmployees = (employeesOverride || employees)
-      .filter(isActiveEmployee)
+      .filter(e => hasEmploymentInRange(e, range.from, range.to))
       .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || ""));
 
     if (!activeEmployees.length) {
@@ -1340,7 +1357,7 @@ export default function MonthlyOverview() {
   async function buildPayrollCheck(range, selectedEmployeeIds = []) {
     const selectedSet = new Set((selectedEmployeeIds || []).map((id) => String(id)));
     const employeesForCheck = employees
-      .filter(isActiveEmployee)
+      .filter(e => selectedSet.size > 0 || hasEmploymentInRange(e, range.from, range.to) || payrollRecordedIds.includes(String(e.id)))
       .filter((emp) => selectedSet.size === 0 || selectedSet.has(String(emp.id)))
       .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || ""));
 
@@ -1406,6 +1423,7 @@ export default function MonthlyOverview() {
 
     const warnings = [];
     Object.values(dayMap).forEach((d) => {
+      if (!isEmployedOn(employeesById[d.employee_id], d.work_date)) warnings.push({ type: "Beschäftigung", employee: d.employee_name, date: d.work_date, text: "Buchung außerhalb der Beschäftigungszeiträume – Eintritt/Austritt oder Buchung prüfen." });
       const pureWorkHours = h2(Math.max(d.minutes - d.travel, 0));
       if (d.hasWork && pureWorkHours > 10) {
         warnings.push({ type: "Hohe Stunden", employee: d.employee_name, date: d.work_date, text: `${pureWorkHours.toFixed(2)} h reine Arbeitszeit (ohne Fahrzeit)` });
@@ -1614,6 +1632,7 @@ export default function MonthlyOverview() {
 
   async function closePayrollMonth() {
     if (!isAdmin || !payrollCheckRange?.from) return;
+    if (payrollRecordedLoading || payrollRecordedError) return;
     try {
       setPayrollCloseoutBusy(true);
       const employeeIds = payrollCandidateEmployees.map((e) => e.id).filter(Boolean);
@@ -1849,8 +1868,8 @@ export default function MonthlyOverview() {
     try {
       const { jsPDF, autoTable } = await loadPdfLibs();
       const targetRange = exportRange || payrollCheckRange || activeRange;
-      const employeesForExport = (selectedEmployeesForExport || employees.filter(isPayrollExportEmployee))
-        .filter(isPayrollExportEmployee)
+      const employeesForExport = (selectedEmployeesForExport || payrollCandidateEmployees)
+        .filter(e => e?.include_in_payroll_export !== false)
         .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || ""));
 
       if (!employeesForExport.length) {
@@ -2362,6 +2381,13 @@ export default function MonthlyOverview() {
         ])
       );
 
+      autoTable(doc, {
+        head: [["Mitarbeiter", "Beschäftigungszeiträume (Eintritt bis Austritt)", "Buchungen außerhalb – prüfen"]],
+        body: employeesForExport.map(emp => [safePdfText(emp.name || emp.code), formatEmploymentPeriods(emp), formatDateRangesAT((payrollByEmployee[emp.id]?.rows || []).filter(r=>!isEmployedOn(emp,r.work_date)).map(r=>r.work_date)) || "—"]),
+        startY, margin: { left: marginX, right: marginX },
+        styles: { fontSize: 8, cellPadding: 4 }, headStyles: { fillColor: [123, 74, 45] },
+      });
+      startY = (doc.lastAutoTable?.finalY || startY) + 14;
       autoTable(doc, {
         head: [payrollHead],
         body: payrollBody,
@@ -3080,6 +3106,7 @@ export default function MonthlyOverview() {
               <li><b>3. Abschließen</b><span>Warnungen bestätigen, Monat sperren und PDF erstellen.</span></li>
             </ol>
             {payrollCloseoutError && <p role="alert" className="hbz-alert hbz-alert-warning">{payrollCloseoutError}</p>}
+            {payrollRecordedError && <p role="alert" className="hbz-alert hbz-alert-warning">{payrollRecordedError}</p>}
             {payrollCloseout?.check && <details className="closeout-details" open={closeoutBlockers(payrollCloseout.check, payrollCloseout.pendingRequests).length > 0}>
               <summary>Offene Punkte im Monat</summary>
               {(payrollCloseout.check.missingResult?.missing || []).map((item, index) => <p key={index}><b>{item.employee || item.employee_name || item.name || getEmployeeNameById(item.employee_id)}</b>: {(item.dates || []).map(formatDateAT).join(", ")}</p>)}
@@ -3162,7 +3189,7 @@ export default function MonthlyOverview() {
               <button
                 type="button"
                 className="hbz-btn hbz-btn-primary"
-                disabled={payrollCloseoutLoading || payrollCloseoutBusy || !payrollCandidateEmployees.length || !!payrollCloseoutError || closeoutBlockers(payrollCloseout?.check, payrollCloseout?.pendingRequests).length > 0}
+                disabled={payrollRecordedLoading || !!payrollRecordedError || payrollCloseoutLoading || payrollCloseoutBusy || !payrollCandidateEmployees.length || !!payrollCloseoutError || closeoutBlockers(payrollCloseout?.check, payrollCloseout?.pendingRequests).length > 0}
                 onClick={closePayrollMonth}
               >
                 {payrollCloseoutBusy ? "Schließe ab…" : "Abschließen, sperren & PDF"}

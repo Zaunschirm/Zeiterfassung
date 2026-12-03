@@ -1,3 +1,4 @@
+import { isEmployedOn } from "./employment.js";
 export const MIN_START = 5 * 60;
 export const MAX_END = 19 * 60 + 30;
 export const DEFAULT_START = 6 * 60 + 45;
@@ -368,6 +369,7 @@ export function normalizeWorkTimeSettings(rawSettings, model = "verwaltung") {
 
 export function getEmployeeWorkDay(employee, dateStr) {
   const model = getEmployeeWorkTimeModel(employee);
+  if (!isEmployedOn(employee, dateStr)) return { model, active: false, start: '', end: '', breakMinutes: 0, requiredMinutes: 0, requiredHours: 0, outsideEmployment: true };
   const dow = getIsoWeekday(dateStr);
 
   if (model === "buak") {
