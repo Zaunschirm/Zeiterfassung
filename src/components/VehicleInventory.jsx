@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import VehicleLabel from "./VehicleLabel.jsx";
+import { parseVehicleToolList, vehicleCsv } from "../lib/vehicleCsv.js";
 import { parseVehicleToolId } from "../lib/vehicleLabel.js";
 import { supabase } from "../lib/supabase";
 import "./VehicleInventory.css";
@@ -21,6 +22,9 @@ export default function VehicleInventory() {
   const [params, setParams] = useSearchParams();
   const scanId = parseVehicleToolId(params.get("w"));
   const [labelId, setLabelId] = useState(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkBus, setBulkBus] = useState("");
   const [inventory, setInventory] = useState(null);
   const [selected, setSelected] = useState(null);
   const [destination, setDestination] = useState("");
@@ -113,6 +117,70 @@ export default function VehicleInventory() {
     }
   }
 
+  function showBulk() {
+    setBulkBus(selected == null ? "" : String(selected));
+    setBulkOpen((open) => !open);
+  }
+
+  async function saveBulk(event) {
+    event.preventDefault();
+    if (busy) return;
+    const van = vans.find((entry) => String(entry.id) === bulkBus);
+    if (!van) return;
+    setError("");
+    setNotice("");
+    let rows;
+    try {
+      rows = parseVehicleToolList(bulkText).map((name) => ({ name, vehicle_id: van.id }));
+    } catch (e) {
+      setError(e.message);
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: saveError } = await supabase.from("inventory_tools").insert(rows);
+      if (saveError) throw saveError;
+      setBulkText("");
+      setBulkOpen(false);
+      cancelEdit();
+      setDestination(String(van.id));
+      setSelected(van.id);
+      setNotice(`${rows.length} ${rows.length === 1 ? "Werkzeug" : "Werkzeuge"} in ${van.name} gespeichert.`);
+      await load();
+    } catch {
+      setError("Die Liste konnte nicht gespeichert werden. Bitte aktualisieren und die Bus-Liste prüfen, bevor du es erneut versuchst.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exportCsv(selectedOnly) {
+    try {
+      const rows = selectedOnly ? currentTools : tools;
+      if (!rows.length) return;
+      const name = selectedOnly ? `Werkzeuge-Bus-${selected}.csv` : "Werkzeuge-Alle-Busse.csv";
+      const file = new File([vehicleCsv(rows, vans)], name, { type: "text/csv" });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (e) {
+          if (e.name === "AbortError") return;
+        }
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      setError("CSV konnte nicht erstellt werden. Bitte aktualisieren.");
+    }
+  }
+
   return (
     <main className="hbz-container vehicle-inventory">
       <header className="hbz-card">
@@ -128,6 +196,32 @@ export default function VehicleInventory() {
         <button type="button" className="hbz-btn" onClick={() => { chooseVan(scannedVan); setParams({}, { replace: true }); }}>In diesem Bus ansehen</button>
       </section>}
       {labelTool && labelVan && <VehicleLabel tool={labelTool} busName={labelVan.name} onClose={() => setLabelId(null)} />}
+      {vans.length > 0 && (
+        <div className="hbz-card vehicle-inventory-list-head">
+          <button type="button" className="hbz-btn" aria-expanded={bulkOpen} onClick={showBulk} disabled={busy}>Mehrere Werkzeuge erfassen</button>
+          <div className="vehicle-label-actions">
+            <button type="button" className="hbz-btn" onClick={() => exportCsv(true)} disabled={busy || loading || !currentTools.length}>Diesen Bus als CSV</button>
+            <button type="button" className="hbz-btn hbz-btn-primary" onClick={() => exportCsv(false)} disabled={busy || loading || !tools.length}>Alle Busse als CSV</button>
+          </div>
+          <small>Für Brother iPrint&amp;Label: CSV in „Dateien“ sichern und in der Etikettenvorlage „Datenbank verbinden“ wählen.</small>
+        </div>
+      )}
+      {bulkOpen && (
+        <form className="hbz-card vehicle-inventory-form" aria-label="Werkzeugliste für einen Bus" onSubmit={saveBulk}>
+          <h2>Werkzeugliste für einen Bus</h2>
+          <label>Bus für die Liste
+            <select required value={bulkBus} onChange={(event) => setBulkBus(event.target.value)} disabled={busy}>
+              <option value="" disabled>Bus auswählen</option>
+              {vans.map((van) => <option key={van.id} value={String(van.id)}>{van.name}</option>)}
+            </select>
+          </label>
+          <label>Ein Werkzeug pro Zeile
+            <textarea rows={5} value={bulkText} onChange={(event) => setBulkText(event.target.value)}
+              placeholder={"Akkuschrauber\nHandkreissäge"} maxLength={30250} required disabled={busy} />
+          </label>
+          <button type="submit" className="hbz-btn hbz-btn-primary" disabled={busy || !bulkBus || !bulkText.trim()}>Liste speichern</button>
+        </form>
+      )}
       {vans.length > 0 && (
         <form className="hbz-card vehicle-inventory-form" aria-label="Werkzeug zuordnen" onSubmit={save}>
           <h2>{editing ? "Werkzeug bearbeiten" : "Werkzeug hinzufügen"}</h2>

@@ -16,3 +16,4 @@
 .vehicle-label-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
 .vehicle-label input[type=checkbox] { margin-right: .25rem; }
 @media (max-width: 580px) { .vehicle-inventory-tools li { align-items: flex-start; flex-direction: column; } }
+.vehicle-inventory-form textarea { width: 100%; font-size: 1rem; min-height: 7rem; }
