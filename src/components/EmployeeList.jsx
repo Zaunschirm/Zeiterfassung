@@ -11,6 +11,7 @@ import { encodePin, isValidPin } from "../utils/pinAuth";
 import { buildZaStatement } from "../utils/zaStatement";
 import { employmentPeriods, formatEmploymentPeriods, validateEmploymentPeriods, isEmployedOn } from "../utils/employment";
 import EmploymentPeriodsEditor from "./EmploymentPeriodsEditor";
+import { getUserPermissions } from "../lib/permissions";
 
 const PERMISSION_OPTIONS = [
   { key: "writeOwnTime", label: "Eigene Stunden schreiben" },
@@ -57,14 +58,8 @@ function roleLabel(role) {
   return ROLE_OPTIONS.find((r) => r.value === key)?.label || role || "Mitarbeiter";
 }
 
-function normalizePermissions(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { ...EMPTY_PERMISSIONS };
-  }
-  return {
-    ...EMPTY_PERMISSIONS,
-    ...value,
-  };
+function normalizePermissions(value, role) {
+  return getUserPermissions({ role, permissions: value && typeof value === 'object' && !Array.isArray(value) ? value : {} });
 }
 
 function permissionSummary(permissions) {
@@ -451,7 +446,7 @@ export default function EmployeeList() {
 
     const nextRows = (data || []).map((row) => ({
       ...row,
-      permissions: normalizePermissions(row.permissions),
+      permissions: normalizePermissions(row.permissions, row.role),
       include_in_za_account: row.include_in_za_account !== false,
       include_in_payroll_export: row.include_in_payroll_export !== false,
     }));
@@ -623,7 +618,7 @@ export default function EmployeeList() {
     setCode(row.code || "");
     const nextModel = row.work_time_model || (String(row.role || "").toLowerCase() === "buchhaltung" ? "verwaltung" : "buak");
     setRole(row.role || "mitarbeiter");
-    setPermissions(normalizePermissions(row.permissions));
+    setPermissions(normalizePermissions(row.permissions, row.role));
     setShowInDailyCheck(row.show_in_daily_check !== false);
     setWorkTimeModel(nextModel);
     setWorkTimeSettings(normalizeWorkTimeSettings(row.work_time_settings, nextModel));
