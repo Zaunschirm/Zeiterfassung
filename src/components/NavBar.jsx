@@ -3,7 +3,7 @@ import { NavLink } from "react-router-dom";
 import WebsiteEditLink from "./WebsiteEditLink.jsx";
 import EmployeeAppLink from "./EmployeeAppLink.jsx";
 
-export default function NavBar({ onLogout, currentUser, role }) {
+export default function NavBar({ onLogout, currentUser, role, canUseVehicleInventory = false }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(null);
   const [gateBusy, setGateBusy] = useState(false);
@@ -48,7 +48,7 @@ export default function NavBar({ onLogout, currentUser, role }) {
     { to: "/regieberichte", label: "Regieberichte" },
     { to: "/bautagesberichte", label: "Bautagesberichte" },
     { to: "/lagerverwaltung", label: "Lagerverwaltung" },
-    { to: "/bus-inventar", label: "Bus-Inventar" },
+    ...(canUseVehicleInventory ? [{ to: "/bus-inventar", label: "Bus-Inventar" }] : []),
     ...(isAdmin ? [{ to: "/abrechnung", label: "Abrechnung" }] : []),
   ];
 

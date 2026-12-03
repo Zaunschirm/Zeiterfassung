@@ -2,10 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import "./VehicleInventory.css";
 
-export function canManageVehicleInventory(user) {
-  return ["admin", "teamleiter"].includes(String(user?.role || "").toLowerCase());
-}
-
 async function fetchInventoryTools() {
   const pageSize = 500;
   const items = [];
@@ -18,8 +14,7 @@ async function fetchInventoryTools() {
   }
 }
 
-export default function VehicleInventory({ currentUser }) {
-  const canEdit = canManageVehicleInventory(currentUser);
+export default function VehicleInventory() {
   const [inventory, setInventory] = useState(null);
   const [selected, setSelected] = useState(null);
   const [destination, setDestination] = useState("");
@@ -79,7 +74,7 @@ export default function VehicleInventory({ currentUser }) {
 
   async function save(event) {
     event.preventDefault();
-    if (!canEdit || busy || !targetVan || !name.trim()) return;
+    if (busy || !targetVan || !name.trim()) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -115,7 +110,7 @@ export default function VehicleInventory({ currentUser }) {
       </header>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {canEdit && vans.length > 0 && (
+      {vans.length > 0 && (
         <form className="hbz-card vehicle-inventory-form" aria-label="Werkzeug zuordnen" onSubmit={save}>
           <h2>{editing ? "Werkzeug bearbeiten" : "Werkzeug hinzufügen"}</h2>
           <label>Werkzeugname
@@ -149,11 +144,11 @@ export default function VehicleInventory({ currentUser }) {
           <ul className="vehicle-inventory-tools">
             {currentTools.map((item) => <li key={item.id}>
               <span>{item.name}</span>
-              {canEdit && <button type="button" className="hbz-btn" onClick={() => {
+              <button type="button" className="hbz-btn" onClick={() => {
                 setName(item.name); setDestination(String(item.vehicle_id)); setEditing(item.id);
                 setNotice("");
                 document.getElementById("vehicle-tool-name")?.focus();
-              }} disabled={busy} aria-label={`${item.name} bearbeiten oder verschieben`}>Bearbeiten</button>}
+              }} disabled={busy} aria-label={`${item.name} bearbeiten oder verschieben`}>Bearbeiten</button>
             </li>)}
           </ul>
         )}

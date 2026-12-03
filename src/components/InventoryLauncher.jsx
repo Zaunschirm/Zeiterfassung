@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 
 function normalizeRole(role) {
   return String(role || "mitarbeiter").trim().toLowerCase();
@@ -17,7 +16,6 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
           <h1>Lagerverwaltung</h1>
           <p>Materialien, Befestigungsmittel, QR-/Barcode und Buchungen als eigener Bereich.</p>
         </div>
-        <Link className="hbz-btn hbz-btn-primary" to="/bus-inventar">Bus-Inhalt ansehen</Link>
         <a className="hbz-btn hbz-btn-primary" href={inventoryUrl} target="_blank" rel="noreferrer">
           Separat öffnen
         </a>
