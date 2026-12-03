@@ -16,6 +16,7 @@ import DailySiteReports from "./components/DailySiteReports.jsx";
 import AdminDashboard from "./components/AdminDashboard.jsx";
 import ProjectBilling from "./components/ProjectBilling.jsx";
 import InventoryLauncher from "./components/InventoryLauncher.jsx";
+import VehicleInventory from "./components/VehicleInventory.jsx";
 import AppUpdateNotice from "./components/AppUpdateNotice.jsx";
 
 import { getSession, setSession, clearSession } from "./lib/session";
@@ -64,6 +65,7 @@ export default function App() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [role, setRole] = useState(null);
+  const [vehicleInventoryAccess, setVehicleInventoryAccess] = useState(null);
   const [pendingTimeOffRequestCount, setPendingTimeOffRequestCount] = useState(0);
   const [pendingTimeOffRequests, setPendingTimeOffRequests] = useState([]);
   const [appNotifications, setAppNotifications] = useState([]);
@@ -79,6 +81,25 @@ export default function App() {
   const canManageProjects = hasPermission(currentUser, "manageProjects");
   const canManageEmployees = hasPermission(currentUser, "manageEmployees");
   const isAdmin = String(role || currentUser?.role || "").toLowerCase() === "admin";
+  useEffect(() => {
+    let current = true;
+    setVehicleInventoryAccess(null);
+    if (loggedIn && isAdmin && currentUser?.id != null) {
+      const employeeId = String(currentUser.id);
+      (async () => {
+        try {
+          const { data, error } = await supabase.rpc("can_use_vehicle_inventory");
+          if (current) setVehicleInventoryAccess({ employeeId, allowed: !error && data === true });
+        } catch {
+          if (current) setVehicleInventoryAccess({ employeeId, allowed: false });
+        }
+      })();
+    }
+    return () => { current = false; };
+  }, [loggedIn, isAdmin, currentUser?.id]);
+
+  const hasInventoryDecision = vehicleInventoryAccess?.employeeId === String(currentUser?.id);
+  const canUseVehicleInventory = isAdmin && hasInventoryDecision && vehicleInventoryAccess.allowed;
   const pendingTimeOffSummary = useMemo(() => {
     return pendingTimeOffRequests.reduce(
       (summary, request) => {
@@ -373,6 +394,7 @@ export default function App() {
               onLogout={handleLogout}
               role={role}
               currentUser={currentUser}
+              canUseVehicleInventory={canUseVehicleInventory}
             />
 
             <div className="app-page">
@@ -476,6 +498,9 @@ export default function App() {
                 <Route path="/regieberichte" element={<RegieReports />} />
                 <Route path="/bautagesberichte" element={<DailySiteReports />} />
                 <Route path="/lagerverwaltung" element={<InventoryLauncher currentUser={currentUser} role={role} />} />
+                <Route path="/bus-inventar" element={canUseVehicleInventory ? <VehicleInventory /> :
+                  isAdmin && !hasInventoryDecision ? <p role="status">Inventar-Zugriff wird geprüft …</p> :
+                  <Navigate to="/zeiterfassung" replace />} />
                 <Route path="/urlaub" element={<VacationEntry currentUser={currentUser} />} />
                 <Route path="/mitarbeiter" element={canManageEmployees ? <EmployeeList /> : <Navigate to="/zeiterfassung" replace />} />
                 <Route path="/" element={<Navigate to={isAdmin ? "/dashboard" : "/zeiterfassung"} replace />} />
