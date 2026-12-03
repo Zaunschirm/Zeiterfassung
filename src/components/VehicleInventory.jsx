@@ -31,6 +31,7 @@ export default function VehicleInventory() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
+  const pdfModule = useRef(null);
 
   async function load() {
     const id = ++request.current;
@@ -54,6 +55,7 @@ export default function VehicleInventory() {
 
   useEffect(() => {
     load();
+    import("../lib/vehicleInventoryPdf.js").then((module) => { pdfModule.current = module; }).catch(() => {});
     window.addEventListener("focus", load);
     return () => {
       request.current += 1;
@@ -113,6 +115,36 @@ export default function VehicleInventory() {
     }
   }
 
+  async function exportInventory(singleVan) {
+    if (!inventory || loading || (singleVan && !selectedVan)) return;
+    try {
+      const groups = (singleVan ? [selectedVan] : vans).map((van) => ({
+        name: van.name,
+        tools: tools.filter((item) => item.vehicle_id === van.id),
+      }));
+      const { printInventoryFile } = pdfModule.current ?? await import("../lib/vehicleInventoryPdf.js");
+      const file = printInventoryFile(groups, singleVan ? `Inventurliste-Bus-${selected}.pdf` : "Inventurliste-Alle-Busse.pdf");
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (e) {
+          if (e.name === "AbortError") return;
+        }
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      setError("Die Inventurliste konnte nicht als PDF erstellt werden.");
+    }
+  }
+
   return (
     <main className="hbz-container vehicle-inventory">
       <header className="hbz-card">
@@ -147,7 +179,11 @@ export default function VehicleInventory() {
       <section className="hbz-card" aria-label="Bus-Inhalt ansehen">
         <div className="vehicle-inventory-list-head">
           <h2>Bus-Inhalt ansehen</h2>
-          <button type="button" className="hbz-btn" onClick={load} disabled={loading}>{loading ? "Lädt …" : "Aktualisieren"}</button>
+          <div className="vehicle-label-actions">
+            <button type="button" className="hbz-btn" onClick={load} disabled={loading}>{loading ? "Lädt …" : "Aktualisieren"}</button>
+            <button type="button" className="hbz-btn hbz-btn-primary" onClick={() => exportInventory(true)} disabled={loading || !selectedVan}>Inventurliste (PDF)</button>
+            <button type="button" className="hbz-btn" onClick={() => exportInventory(false)} disabled={loading || !vans.length}>Alle Busse (PDF)</button>
+          </div>
         </div>
         <div className="vehicle-inventory-vans" role="group" aria-label="Bus auswählen">
           {vans.map((van) => (
