@@ -10,6 +10,7 @@ import {
   getEmployeeSollHoursForDay,
   getEmployeeWorkDay,
   getHolidayName,
+  normalizeWorkTimeSettings,
 } from "./time.js";
 
 describe("BUAK time model", () => {
@@ -70,6 +71,29 @@ describe("Austrian holidays", () => {
 
 describe("employee work time models", () => {
   const officeEmployee = { role: "verwaltung" };
+
+  it("keeps earlier hours after a dated increase, including paid holidays", () => {
+    const week = (end) => Object.fromEntries(Array.from({ length: 7 }, (_, index) => [index + 1,
+      { active: index < 5, start: "08:00", end, breakMinutes: 0 }]));
+    const settings = { days: week("14:00"), effectiveFrom: "2026-04-01",
+      history: [{ from: "2025-07-01", to: "2026-03-31", days: week("09:36") }] };
+    const employee = { role: "buchhaltung", employment_periods: [{ from: "2025-07-01", to: null }],
+      work_time_settings: normalizeWorkTimeSettings(settings) };
+    expect(getEmployeeSollHoursForDay(employee, "2025-06-30")).toBe(0);
+    expect(getEmployeeSollHoursForDay(employee, "2025-07-01")).toBe(1.6);
+    expect(getEmployeeSollHoursForDay(employee, "2026-03-31")).toBe(1.6);
+    expect(getEmployeeSollHoursForDay(employee, "2026-04-01")).toBe(6);
+    expect(calcEmployeeSollHoursForRange(employee, "2026-03-30", "2026-04-03")).toBe(21.2);
+    expect(calcEmployeeSollHoursForRange(employee, "2026-04-06", "2026-04-10", true)).toBe(30);
+    expect(calcEmployeeSollHoursForRange(employee, "2026-04-06", "2026-04-10", false)).toBe(24);
+    const edited = normalizeWorkTimeSettings(employee.work_time_settings);
+    edited.days[1].end = "15:00";
+    edited.history[0].days[1].end = "10:00";
+    expect(settings.history[0].days[1].end).toBe("09:36");
+    expect(employee.work_time_settings.history[0].days[1].end).toBe("09:36");
+    expect(edited.effectiveFrom).toBe("2026-04-01");
+    expect(getEmployeeSollHoursForDay(employee, "2026-03-30")).toBe(1.6);
+  });
 
   it("uses the default office model for Verwaltung employees", () => {
     expect(getEmployeeSollHoursForDay(officeEmployee, "2026-01-05")).toBe(8);

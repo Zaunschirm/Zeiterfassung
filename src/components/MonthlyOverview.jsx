@@ -43,6 +43,7 @@ import { calculateZaBalanceDelta, calculateZaBalanceForEmployee, isOfficialZaSta
 import { collectSupabaseRows } from "../utils/pagination";
 import { addPdfWatermarks } from "../utils/pdfBranding";
 import InternWeeklyReport from "./InternWeeklyReport";
+import { countsAsDietDay, isReconstructedTimeEntry } from "../utils/reconstructedTime";
 
 async function loadPdfLibs() {
   const [{ jsPDF }, autoTableModule] = await Promise.all([
@@ -2040,7 +2041,7 @@ export default function MonthlyOverview() {
         d.travelMinutes += travel;
         d.datesWithWorkEntry.add(r.work_date);
 
-        if (mins > 0) {
+        if (mins > 0 && countsAsDietDay(r)) {
           d.workDays.add(r.work_date);
         }
       });
@@ -2122,6 +2123,9 @@ export default function MonthlyOverview() {
         "Diese Übersicht enthält alle für die Lohnverrechnung relevanten Summen je Mitarbeiter.",
         "Lohnstunden gesamt = Arbeit inkl. Fahrzeit + bezahlte Feiertage + Krankenstand + ZA laut Sollzeit. Urlaub wird als Tage ausgewiesen und mit 0,00 h gerechnet. Diäten Tage = tatsächliche Arbeitstage.",
       ];
+      if (payrollRawRows.some(isReconstructedTimeEntry)) {
+        hintLines.push("Enthält rechnerische Nachträge aus vereinbarten Wochenstunden. Diese sind keine zeitnah erfassten Anwesenheiten und erzeugen keine Diätentage.");
+      }
 
       let hintY = 74;
       if (missingDays > 0 || payrollWarningCount > 0) {

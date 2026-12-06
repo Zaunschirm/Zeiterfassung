@@ -352,6 +352,13 @@ export function normalizeWorkTimeSettings(rawSettings, model = "verwaltung") {
   const base = JSON.parse(JSON.stringify(DEFAULT_OFFICE_WORK_TIME_SETTINGS));
   if (model && model !== "verwaltung") base.model = model;
 
+  // Keep dated schedules when the employee form normalizes or edits today's
+  // standard week. Otherwise saving a name would erase historical payroll data.
+  if (parsed?.effectiveFrom) base.effectiveFrom = parsed.effectiveFrom;
+  if (Array.isArray(parsed?.history)) {
+    base.history = structuredClone(parsed.history);
+  }
+
   const srcDays = parsed?.days && typeof parsed.days === "object" ? parsed.days : {};
   for (let day = 1; day <= 7; day += 1) {
     const src = srcDays[String(day)] || srcDays[day] || {};
@@ -388,7 +395,14 @@ export function getEmployeeWorkDay(employee, dateStr) {
     };
   }
 
-  const settings = normalizeWorkTimeSettings(employee?.work_time_settings, model);
+  const currentSettings = normalizeWorkTimeSettings(employee?.work_time_settings, model);
+  const isoDate = normalizeDateStr(dateStr);
+  const historicalSettings = (currentSettings.history || []).find(
+    (period) => period.from <= isoDate && period.to >= isoDate
+  );
+  const settings = historicalSettings
+    ? normalizeWorkTimeSettings(historicalSettings, model)
+    : currentSettings;
   const day = settings.days[dow] || { active: false, start: "", end: "", breakMinutes: 0 };
   const startMin = hmToMinutes(day.start);
   const endMin = hmToMinutes(day.end);
