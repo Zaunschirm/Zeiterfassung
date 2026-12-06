@@ -12,20 +12,20 @@ on:
 jobs:
   keepalive:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
 
     steps:
       - name: Ping Supabase REST API
         run: |
-          set -e
+          set -euo pipefail
 
           if [ -z "$SUPABASE_URL" ]; then
             SUPABASE_URL="https://bamufsuengtookhbcnho.supabase.co"
           fi
 
           if [ -z "$SUPABASE_KEY" ]; then
-            echo "::warning::GitHub Secret fuer Supabase Key fehlt. Keepalive wird uebersprungen, damit keine Fehler-Mail ausgeloest wird."
-            exit 0
+            echo "::error::GitHub Secret fuer Supabase Anon Key fehlt."
+            exit 1
           fi
 
           case "$SUPABASE_URL" in
@@ -38,12 +38,19 @@ jobs:
 
           echo "Supabase Keepalive wird ausgefuehrt."
 
-          curl --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 30 -fsS \
+          # This RPC returns only true; protected project tables stay private.
+          response=$(curl --retry 3 --retry-delay 5 --retry-max-time 80 --connect-timeout 10 --max-time 20 -fsS \
             -H "apikey: $SUPABASE_KEY" \
             -H "Authorization: Bearer $SUPABASE_KEY" \
             -H "Accept: application/json" \
-            "$SUPABASE_URL/rest/v1/projects?select=id&limit=1"
+            "$SUPABASE_URL/rest/v1/rpc/hbz_keepalive")
+
+          if [ "$response" != "true" ]; then
+            echo "::error::Supabase Keepalive hat eine unerwartete Antwort geliefert."
+            exit 1
+          fi
+          echo "Supabase API und Datenbank sind erreichbar."
 
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL }}
-          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
