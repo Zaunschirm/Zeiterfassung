@@ -1,7 +1,7 @@
 import { payrollMonthlyAbsences, payrollVacationHours, payrollVacationLabel } from "../utils/payrollMonthlyAbsences";
 import { formatEmploymentPeriods, isEmployedOn } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
-import { isReconstructedTimeEntry } from "../utils/reconstructedTime";
+import { isReconstructedTimeEntry, buildReconstructionWarnings } from "../utils/reconstructedTime";
 import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
 import { filterVisibleEmployeesForRole } from "../utils/employeeVisibility";
@@ -188,7 +188,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       const employee = employeeInfo.name || employeeInfo.code || "—";
       const key = `${employeeInfo.id ?? employee}||${ym}`;
       if (!employeeMonthMap.has(key)) {
-        employeeMonthMap.set(key, { key, employeeId: employeeInfo.id, employee, month: ym, totalMinutes: 0, recordedVacationMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 });
+        employeeMonthMap.set(key, { key, employeeId: employeeInfo.id, employee, month: ym, totalMinutes: 0, recordedVacationMinutes: 0, workDays: new Set(), reconstructedDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 });
       }
     }
 
@@ -204,7 +204,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       if (!date || !String(date).startsWith(`${ym}-`)) continue;
 
       const key = `${employeeId || employee}||${ym}`;
-      const current = employeeMonthMap.get(key) || { key, employeeId, employee, month: ym, totalMinutes: 0, recordedVacationMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 };
+      const current = employeeMonthMap.get(key) || { key, employeeId, employee, month: ym, totalMinutes: 0, recordedVacationMinutes: 0, workDays: new Set(), reconstructedDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 };
 
       const { total } = splitMinutes(r);
       current.totalMinutes += isTimeCompRow(r) ? 0 : total || 0;
@@ -218,7 +218,10 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
         const empInfo = employeeInfo || {};
         current.timeCompHours += parseZaHours(r.za_hours) || (getEmployeeSollHoursForDay(empInfo, date) || 0);
       }
-      else if ((total || 0) > 0) current.workDays.add(date);
+      else if ((total || 0) > 0) {
+        current.workDays.add(date);
+        if (isReconstructedTimeEntry(r)) current.reconstructedDays.add(date);
+      }
 
       employeeMonthMap.set(key, current);
     }
@@ -264,6 +267,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       monthlyVacationHours,
       timeCompHours,
       workDays: item.workDays.size,
+      reconstructedDays: item.reconstructedDays.size,
       sollHours,
       overtime,
       holidayRows: item.holidayRows || [],
@@ -1053,6 +1057,13 @@ export default function YearOverview() {
 
     let y = 106;
     let drewSomething = false;
+    const evidenceWarnings = buildReconstructionWarnings({ entries: selectedRows,
+      employees: employees.filter(e => pdfOptions.selectedEmployeeCodes.includes(e.code)), from: activeRange.from, to: activeRange.to });
+    if (evidenceWarnings.length) {
+      const notice = doc.splitTextToSize("PRÜFSTATUS OFFEN: Rechnerisch verteilte Stunden und Uhrzeiten belegen keine tatsächliche Anwesenheit. Belegte Monatswerte ersetzen keine täglichen Arbeitszeitaufzeichnungen. Offene Punkte siehe Prüfhinweise am Ende.", doc.internal.pageSize.getWidth() - 80);
+      doc.setFontSize(9); doc.setTextColor(127, 84, 39); doc.text(notice, 40, y);
+      doc.setTextColor(0); y += notice.length * 11 + 12;
+    }
 
     if (pdfOptions.includeProjects) {
       doc.setFontSize(12);
@@ -1316,7 +1327,7 @@ export default function YearOverview() {
             "Erfasste Gesamtstunden inkl. Fahrzeit",
             "Feiertagsstunden ergänzt",
             "Lohnstunden gesamt (inkl. bezahlter Abwesenheiten)",
-            "Arbeitstage",
+            "Gebuchte Arbeitstage (davon rechnerisch)",
             "Sollstunden",
             "Zeitausgleich (h)",
             "Stundensaldo nach ZA",
@@ -1331,7 +1342,7 @@ export default function YearOverview() {
             row.totalHours.toFixed(2),
             (row.holidayExtraHours || 0).toFixed(2),
             (row.payrollHours || row.totalHours).toFixed(2),
-            row.workDays,
+            row.reconstructedDays ? `${row.workDays} (${row.reconstructedDays} rechnerisch)` : row.workDays,
             row.sollHours.toFixed(2),
             (row.timeCompHours || 0).toFixed(2),
             row.overtime.toFixed(2),
@@ -1463,6 +1474,21 @@ export default function YearOverview() {
       doc.text("Keine Inhalte für den PDF Export ausgewählt.", 40, y);
     }
 
+    if (evidenceWarnings.length) {
+      doc.addPage(); doc.setFontSize(14); doc.text("Offene Prüfhinweise", 40, 42);
+      autoTable(doc, {
+        head: [["Mitarbeiter", "Monat", "Prüfpunkt", "Hinweis"]],
+        body: evidenceWarnings.map(w => [w.employee, w.date, w.type, w.text]),
+        startY: 58, styles: { fontSize: 9, overflow: "linebreak" },
+        headStyles: { fillColor: [127, 84, 39] }, margin: { left: 40, right: 40 },
+      });
+    }
+    if (selectedRows.some(isReconstructedTimeEntry)) {
+      for (let page = 1; page <= doc.internal.getNumberOfPages(); page++) {
+        doc.setPage(page); doc.setFontSize(8); doc.setTextColor(127, 84, 39);
+        doc.text("Enthält rechnerische Nachträge. Tägliche Anwesenheit nicht bestätigt.", 40, doc.internal.pageSize.getHeight() - 14);
+      }
+    }
     doc.save(`Auswertung_${rangeLabel.replace(/\s+/g, "_")}.pdf`);
   }
 
@@ -1790,6 +1816,12 @@ export default function YearOverview() {
         </div>
       </div>
 
+      {rows.some(isReconstructedTimeEntry) && (
+        <div className="hbz-card" role="status" style={{ marginBottom: 16, color: "#7F5427" }}>
+          <b>Prüfpunkt offen: Rechnerische Nachträge</b>
+          <p>Stunden, Uhrzeiten und Pausen wurden nachträglich verteilt. Gebuchte Tage sind keine bestätigten Anwesenheitstage.</p>
+        </div>
+      )}
       <div className="year-summary-grid">
         {summaryCards.map((card) => (
           <div

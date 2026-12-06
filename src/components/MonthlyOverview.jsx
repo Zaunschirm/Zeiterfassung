@@ -44,7 +44,7 @@ import { calculateZaBalanceDelta, calculateZaBalanceForEmployee, isOfficialZaSta
 import { collectSupabaseRows } from "../utils/pagination";
 import { addPdfWatermarks } from "../utils/pdfBranding";
 import InternWeeklyReport from "./InternWeeklyReport";
-import { countsAsDietDay, isReconstructedTimeEntry } from "../utils/reconstructedTime";
+import { countsAsDietDay, isReconstructedTimeEntry, buildReconstructionWarnings } from "../utils/reconstructedTime";
 
 async function loadPdfLibs() {
   const [{ jsPDF }, autoTableModule] = await Promise.all([
@@ -1426,7 +1426,7 @@ export default function MonthlyOverview() {
       if (isActualWork && pureWork > 0) d.hasWork = true;
     });
 
-    const warnings = [];
+    const warnings = buildReconstructionWarnings({ entries: rawRows, employees: employeesForCheck, from: range.from, to: range.to });
     Object.values(dayMap).forEach((d) => {
       if (!isEmployedOn(employeesById[d.employee_id], d.work_date)) warnings.push({ type: "Beschäftigung", employee: d.employee_name, date: d.work_date, text: "Buchung außerhalb der Beschäftigungszeiträume – Eintritt/Austritt oder Buchung prüfen." });
       const pureWorkHours = h2(Math.max(d.minutes - d.travel, 0));
@@ -3052,6 +3052,12 @@ export default function MonthlyOverview() {
             Aktuell ausgewählt: <b>{rangeLabel}</b>
           </div>
 
+          {rows.some(isReconstructedTimeEntry) && (
+            <p role="status" style={{ color: "#7F5427", marginTop: 12 }}>
+              <b>Prüfpunkt offen: Rechnerische Nachträge</b><br />
+              Stunden, Uhrzeiten und Pausen wurden nachträglich verteilt. Die tatsächliche tägliche Anwesenheit ist damit nicht bestätigt.
+            </p>
+          )}
           {selectedEmployees.flatMap(employee => payrollMonthlyAbsences(employee, activeRange.from, activeRange.to).map(record => (
             <p key={employee.id + record.month} style={{ color: "#7F5427", marginTop: 12 }}>
               <b>{employee.name || employee.code}: {payrollVacationLabel(record)}</b><br />

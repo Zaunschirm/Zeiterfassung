@@ -11,9 +11,9 @@ const summarize = (rows) => buildPayrollMonthlySummary(
 describe("payroll ZA accounting", () => {
   it("includes sourced paid vacation without inventing dates or counting it twice", () => {
     const employee = { id: 25, name: "Test", work_time_model: "verwaltung", payroll_monthly_absences: [{ month: "2026-08", vacation_hours: 70 }] };
-    const work = { employee_id: 25, work_date: "2026-08-03", work_minutes: 56 * 60 };
+    const work = { employee_id: 25, work_date: "2026-08-03", work_minutes: 56 * 60, note: "[Rechnerischer Nachtrag]" };
     const [result] = buildPayrollMonthlySummary([work], ["2026-08"], [employee]);
-    expect(result).toMatchObject({ totalHours: 56, payrollHours: 126, monthlyVacationHours: 70, vacationDates: [] });
+    expect(result).toMatchObject({ totalHours: 56, payrollHours: 126, monthlyVacationHours: 70, vacationDates: [], workDays: 1, reconstructedDays: 1 });
     const [dated] = buildPayrollMonthlySummary([work, { employee_id: 25, work_date: "2026-08-04", absence_type: "urlaub", work_minutes: 6 * 60 }], ["2026-08"], [employee]);
     expect(dated.payrollHours).toBe(126);
     const [other] = buildPayrollMonthlySummary([work], ["2026-08"], [{ ...employee, payroll_monthly_absences: [] }]);
