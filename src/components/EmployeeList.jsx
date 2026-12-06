@@ -665,7 +665,10 @@ export default function EmployeeList() {
   function handleWorkTimeModelChange(nextModel) {
     setWorkTimeModel(nextModel);
     if (nextModel === "verwaltung") {
-      setWorkTimeSettings(normalizeWorkTimeSettings(DEFAULT_OFFICE_WORK_TIME_SETTINGS, nextModel));
+      setWorkTimeSettings((prev) => normalizeWorkTimeSettings({
+        ...prev,
+        ...DEFAULT_OFFICE_WORK_TIME_SETTINGS,
+      }, nextModel));
     } else if (nextModel === "individuell") {
       setWorkTimeSettings((prev) => normalizeWorkTimeSettings(prev, nextModel));
     }
@@ -859,6 +862,22 @@ export default function EmployeeList() {
           {workTimeModel !== "buak" && (
             <div style={{ gridColumn: "1 / -1" }}>
               <label className="hbz-label">Standardzeiten je Wochentag</label>
+              {workTimeSettings.effectiveFrom && (
+                <p className="help">Diese Standardzeiten gelten ab {formatDateAT(workTimeSettings.effectiveFrom)}.</p>
+              )}
+              {!!workTimeSettings.history?.length && (
+                <div className="help" style={{ marginBottom: 10 }}>
+                  <strong>Frühere Arbeitszeiten bleiben für die Auswertung erhalten:</strong>
+                  {workTimeSettings.history.map((period) => (
+                    <div key={`${period.from}-${period.to}`}>
+                      {formatDateAT(period.from)} – {formatDateAT(period.to)}: {WEEKDAYS.map(([day, label]) => {
+                        const d = period.days?.[day];
+                        return d?.active ? `${label} ${d.start}–${d.end}${d.breakMinutes ? ` (${d.breakMinutes} min Pause)` : ""}` : null;
+                      }).filter(Boolean).join(" · ")}
+                    </div>
+                  ))}
+                </div>
+              )}
               <div
                 style={{
                   border: "1px solid #e6ded2",

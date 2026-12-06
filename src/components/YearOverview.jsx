@@ -1,5 +1,6 @@
 import { formatEmploymentPeriods, isEmployedOn } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
+import { isReconstructedTimeEntry } from "../utils/reconstructedTime";
 import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
 import { filterVisibleEmployeesForRole } from "../utils/employeeVisibility";
@@ -1295,7 +1296,8 @@ export default function YearOverview() {
 
         doc.setFontSize(10);
         const payrollNoteLines = doc.splitTextToSize(
-          "Hinweis: Gesamtstunden inkl. Fahrzeit. Feiertage, die auf einen BUAK-Arbeitstag fallen, werden bezahlt. In der Spalte „Lohnstunden gesamt“ sind Feiertagsstunden und ZA-Stunden bereits inbegriffen. Urlaubstage sind mit 0,00 Stunden berücksichtigt. ZA zählt als bezahlte Ausfallzeit, nicht als geleistete Arbeitszeit. Beim Stundensaldo wird der ZA-Verbrauch einmal berücksichtigt. Krankenstandstage werden gemäß hinterlegter Sollzeit automatisch berücksichtigt.",
+          "Hinweis: Gesamtstunden inkl. Fahrzeit. Feiertage, die auf einen Arbeitstag laut Arbeitszeitmodell fallen, werden bezahlt. In der Spalte „Lohnstunden gesamt“ sind Feiertagsstunden und ZA-Stunden bereits inbegriffen. Urlaubstage sind mit 0,00 Stunden berücksichtigt. ZA zählt als bezahlte Ausfallzeit, nicht als geleistete Arbeitszeit. Beim Stundensaldo wird der ZA-Verbrauch einmal berücksichtigt. Krankenstandstage werden gemäß hinterlegter Sollzeit automatisch berücksichtigt." +
+            (selectedRows.some(isReconstructedTimeEntry) ? " Enthält rechnerische Nachträge aus vereinbarten Wochenstunden; keine zeitnah erfassten Anwesenheiten." : ""),
           doc.internal.pageSize.getWidth() - 80
         );
         doc.text(payrollNoteLines, 40, 54);
