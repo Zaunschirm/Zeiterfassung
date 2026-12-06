@@ -44,7 +44,7 @@ import { calculateZaBalanceDelta, calculateZaBalanceForEmployee, isOfficialZaSta
 import { collectSupabaseRows } from "../utils/pagination";
 import { addPdfWatermarks } from "../utils/pdfBranding";
 import InternWeeklyReport from "./InternWeeklyReport";
-import { countsAsDietDay, isReconstructedTimeEntry } from "../utils/reconstructedTime";
+import { countsAsDietDay, isReconstructedTimeEntry, buildReconstructionWarnings } from "../utils/reconstructedTime";
 
 async function loadPdfLibs() {
   const [{ jsPDF }, autoTableModule] = await Promise.all([
@@ -1426,7 +1426,7 @@ export default function MonthlyOverview() {
       if (isActualWork && pureWork > 0) d.hasWork = true;
     });
 
-    const warnings = [];
+    const warnings = buildReconstructionWarnings({ entries: rawRows, employees: employeesForCheck, from: range.from, to: range.to });
     Object.values(dayMap).forEach((d) => {
       if (!isEmployedOn(employeesById[d.employee_id], d.work_date)) warnings.push({ type: "Beschäftigung", employee: d.employee_name, date: d.work_date, text: "Buchung außerhalb der Beschäftigungszeiträume – Eintritt/Austritt oder Buchung prüfen." });
       const pureWorkHours = h2(Math.max(d.minutes - d.travel, 0));
@@ -1449,6 +1449,7 @@ export default function MonthlyOverview() {
 
     const special = {
       vacation: rawRows.filter(isVacationRow).length,
+      monthlyVacationHours: employeesForCheck.reduce((sum, employee) => sum + payrollVacationHours(payrollMonthlyAbsences(employee, range.from, range.to)), 0),
       sick: rawRows.filter(isSickRow).length,
       timeComp: rawRows.filter(isTimeCompRow).length,
       privatePkw: rawRows.filter((r) => parsePrivatePkwKm(r.private_pkw_km) > 0).length,
@@ -3052,6 +3053,12 @@ export default function MonthlyOverview() {
             Aktuell ausgewählt: <b>{rangeLabel}</b>
           </div>
 
+          {rows.some(isReconstructedTimeEntry) && (
+            <p role="status" style={{ color: "#7F5427", marginTop: 12 }}>
+              <b>Prüfpunkt offen: Rechnerische Nachträge</b><br />
+              Stunden, Uhrzeiten und Pausen wurden nachträglich verteilt. Die tatsächliche tägliche Anwesenheit ist damit nicht bestätigt.
+            </p>
+          )}
           {selectedEmployees.flatMap(employee => payrollMonthlyAbsences(employee, activeRange.from, activeRange.to).map(record => (
             <p key={employee.id + record.month} style={{ color: "#7F5427", marginTop: 12 }}>
               <b>{employee.name || employee.code}: {payrollVacationLabel(record)}</b><br />
@@ -3643,7 +3650,7 @@ export default function MonthlyOverview() {
               </div>
 
               <div style={{ marginTop: 12, fontSize: 12 }}>
-                <b>Zusammenfassung:</b> {payrollCheck.entriesCount || 0} Einträge, {payrollCheck.employeesCount || 0} geprüfte Mitarbeiter, Urlaub {payrollCheck.special?.vacation || 0}, Krank {payrollCheck.special?.sick || 0}, ZA {payrollCheck.special?.timeComp || 0}, Privat-PKW {payrollCheck.special?.privatePkw || 0}, Fahrzeit {payrollCheck.special?.travel || 0}.
+                <b>Zusammenfassung:</b> {payrollCheck.entriesCount || 0} Einträge, {payrollCheck.employeesCount || 0} geprüfte Mitarbeiter, Urlaub {payrollCheck.special?.vacation || 0} datierte Einträge{payrollCheck.special?.monthlyVacationHours > 0 ? ` / ${formatHoursAT(payrollCheck.special.monthlyVacationHours)} laut Lohnzettel ohne Tagesdaten` : ""}, Krank {payrollCheck.special?.sick || 0}, ZA {payrollCheck.special?.timeComp || 0}, Privat-PKW {payrollCheck.special?.privatePkw || 0}, Fahrzeit {payrollCheck.special?.travel || 0}.
               </div>
 
               <div style={{ marginTop: 6, fontSize: 12 }}>
