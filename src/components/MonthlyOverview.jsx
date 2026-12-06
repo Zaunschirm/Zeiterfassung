@@ -1,3 +1,4 @@
+import { payrollMonthlyAbsences, payrollVacationHours, payrollVacationLabel } from "../utils/payrollMonthlyAbsences";
 import { hasEmploymentInRange, isEmployedOn, formatEmploymentPeriods } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -550,7 +551,7 @@ export default function MonthlyOverview() {
       if (isManager) {
         const { data, error } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,payroll_monthly_absences,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name", { ascending: true });
 
         if (!error) {
@@ -572,7 +573,7 @@ export default function MonthlyOverview() {
       } else {
         const { data, error } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,payroll_monthly_absences,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .eq("code", session?.code)
           .limit(1)
           .maybeSingle();
@@ -1956,6 +1957,7 @@ export default function MonthlyOverview() {
         payrollByEmployee[emp.id] = {
           emp,
           name: emp.name || emp.code || "—",
+          monthlyAbsences: payrollMonthlyAbsences(emp, targetRange.from, targetRange.to),
           recordedMinutes: 0,
           travelMinutes: 0,
           workDays: new Set(),
@@ -2088,11 +2090,11 @@ export default function MonthlyOverview() {
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       const marginX = 38;
-      const brown = [123, 74, 45];
+      const brown = [127, 84, 39];
       const lightGray = [245, 245, 245];
       const midGray = [210, 210, 210];
-      const green = [48, 112, 68];
-      const blue = [55, 92, 135];
+      const green = [127, 84, 39];
+      const blue = [127, 84, 39];
 
       const addFooter = () => {
         const pageCount = doc.internal.getNumberOfPages();
@@ -2100,7 +2102,7 @@ export default function MonthlyOverview() {
           doc.setPage(i);
           doc.setFontSize(7.5);
           doc.text(
-            "Lohnverrechnung: Arbeit inkl. Fahrzeit + Feiertag + Krankenstand + ZA laut Sollzeit. Urlaub wird mit 0,00 h geführt.",
+            "Lohnverrechnung: Arbeit inkl. Fahrzeit + Feiertag + Krankenstand + ZA laut Sollzeit. Zusätzlich: belegte Urlaubsstunden lt. Lohnzettel (LZ).",
             marginX,
             pageHeight - 18
           );
@@ -2121,12 +2123,15 @@ export default function MonthlyOverview() {
 
       const hintLines = [
         "Diese Übersicht enthält alle für die Lohnverrechnung relevanten Summen je Mitarbeiter.",
-        "Lohnstunden gesamt = Arbeit inkl. Fahrzeit + bezahlte Feiertage + Krankenstand + ZA laut Sollzeit. Urlaub wird als Tage ausgewiesen und mit 0,00 h gerechnet. Diäten Tage = tatsächliche Arbeitstage.",
+        "Lohnstunden gesamt = Arbeit inkl. Fahrzeit + bezahlte Feiertage + Krankenstand + ZA laut Sollzeit. Datierte Urlaubstage bleiben mit 0,00 h; belegte monatliche Urlaubsstunden laut Lohnzettel werden zusätzlich bezahlt berücksichtigt. Diäten Tage = tatsächliche Arbeitstage.",
       ];
       if (payrollRawRows.some(isReconstructedTimeEntry)) {
         hintLines.push("Enthält rechnerische Nachträge aus vereinbarten Wochenstunden. Diese sind keine zeitnah erfassten Anwesenheiten und erzeugen keine Diätentage.");
       }
 
+      if (employeesForExport.some(emp => payrollMonthlyAbsences(emp, targetRange.from, targetRange.to).length)) {
+        hintLines.push("Urlaub laut Lohnzettel: Monatssumme ohne Tagesdaten. Daraus werden keine Urlaubstage oder Diäten abgeleitet; das Urlaubskonto in Tagen bleibt unverändert.");
+      }
       let hintY = 74;
       if (missingDays > 0 || payrollWarningCount > 0) {
         const warningLines = doc.splitTextToSize(
@@ -2177,6 +2182,7 @@ export default function MonthlyOverview() {
         sickHours: 0,
         zaTaken: 0,
         vacationDays: 0,
+        monthlyVacationHours: 0,
         specialLeaveDays: 0,
         sickDays: 0,
         dietDays: 0,
@@ -2202,7 +2208,8 @@ export default function MonthlyOverview() {
           ]);
         });
         const zaTaken = d.timeCompHours || 0;
-        const paidHours = recordedHours + d.holidayHours + d.sickHours + zaTaken;
+        const monthlyVacationHours = payrollVacationHours(d.monthlyAbsences);
+        const paidHours = recordedHours + d.holidayHours + d.sickHours + zaTaken + monthlyVacationHours;
         const sollHoursInRange = calcEmployeeSollHoursForRange(d.emp, targetRange.from, targetRange.to, true);
         const zaBalanceBeforeInfo = zaBalancesBeforeMonth.get(String(emp.id));
         const zaBalanceEndInfo = zaBalancesAtMonthEnd.get(String(emp.id));
@@ -2225,6 +2232,12 @@ export default function MonthlyOverview() {
           formatSignedHoursAT(zaBalanceEnd),
           zaHint,
         ]);
+
+        d.monthlyAbsences.forEach(record => detailRows.push([
+          safePdfText(d.name), "Urlaub laut Lohnzettel",
+          record.month + " – Tagesdaten nicht ausgewiesen\n" + safePdfText(record.source || "Lohnzettel"),
+          formatHoursAT(record.vacation_hours) + " bezahlt",
+        ]));
 
         if (d.vacationDates.length) {
           detailRows.push([
@@ -2290,6 +2303,7 @@ export default function MonthlyOverview() {
         totals.sickHours += d.sickHours;
         totals.zaTaken += zaTaken;
         totals.vacationDays += d.vacationDates.length;
+        totals.monthlyVacationHours += monthlyVacationHours;
         totals.specialLeaveDays += d.specialLeaveDates?.length || 0;
         totals.sickDays += d.sickDates.length;
         totals.dietDays += d.workDays.size;
@@ -2305,7 +2319,7 @@ export default function MonthlyOverview() {
           formatHoursAT(d.holidayHours),
           formatHoursAT(d.sickHours),
           formatHoursAT(zaTaken),
-          formatDaysAT(d.vacationDates.length),
+          monthlyVacationHours ? `${d.vacationDates.length ? formatDaysAT(d.vacationDates.length) + " datiert / " : ""}${formatHoursAT(monthlyVacationHours)} lt. LZ` : formatDaysAT(d.vacationDates.length),
           formatDaysAT(d.specialLeaveDates?.length || 0),
           formatDaysAT(d.sickDates.length),
           formatDaysAT(d.workDays.size),
@@ -2323,7 +2337,7 @@ export default function MonthlyOverview() {
         formatHoursAT(totals.holidayHours),
         formatHoursAT(totals.sickHours),
         formatHoursAT(totals.zaTaken),
-        formatDaysAT(totals.vacationDays),
+        totals.monthlyVacationHours ? `${totals.vacationDays ? formatDaysAT(totals.vacationDays) + " datiert / " : ""}${formatHoursAT(totals.monthlyVacationHours)} lt. LZ` : formatDaysAT(totals.vacationDays),
         formatDaysAT(totals.specialLeaveDays),
         formatDaysAT(totals.sickDays),
         formatDaysAT(totals.dietDays),
@@ -2342,7 +2356,7 @@ export default function MonthlyOverview() {
         "Feiertag",
         "Krank",
         "ZA",
-        "Urlaub Tage",
+        "Urlaub Tage / h lt. LZ",
         "Sonderurlaub Tage",
         "Krank Tage",
         "Diäten Tage",
@@ -2578,7 +2592,7 @@ export default function MonthlyOverview() {
 
       doc.setFontSize(8.5);
       const calcText =
-        "Berechnung für die Steuerberatung: Lohnstunden gesamt = Arbeit inkl. Fahrzeit + Feiertag + Krankenstand + ZA laut Sollzeit. Urlaubstage werden separat als Tage ausgewiesen und mit 0,00 h gerechnet. Diäten Tage = tatsächliche Arbeitstage. ZA-Abgleich: Stand vorher + Änderung = Stand Monatsende.";
+        "Berechnung für die Steuerberatung: Lohnstunden gesamt = Arbeit inkl. Fahrzeit + Feiertag + Krankenstand + ZA laut Sollzeit. Datierte Urlaubstage bleiben mit 0,00 h; belegte monatliche Urlaubsstunden laut Lohnzettel sind zusätzlich enthalten. Diäten Tage = tatsächliche Arbeitstage. ZA-Abgleich: Stand vorher + Änderung = Stand Monatsende.";
       doc.text(doc.splitTextToSize(calcText, pageWidth - marginX * 2), marginX, currentY);
 
       await addPdfWatermarks(doc);
@@ -2663,7 +2677,7 @@ export default function MonthlyOverview() {
       const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      const brown = [123, 74, 45];
+      const brown = [127, 84, 39];
       const darkBrown = [70, 43, 29];
       const warm = [247, 243, 239];
       const gray = [102, 94, 88];
@@ -3038,6 +3052,12 @@ export default function MonthlyOverview() {
             Aktuell ausgewählt: <b>{rangeLabel}</b>
           </div>
 
+          {selectedEmployees.flatMap(employee => payrollMonthlyAbsences(employee, activeRange.from, activeRange.to).map(record => (
+            <p key={employee.id + record.month} style={{ color: "#7F5427", marginTop: 12 }}>
+              <b>{employee.name || employee.code}: {payrollVacationLabel(record)}</b><br />
+              <small>{record.source}. In der Lohnverrechnung enthalten; Urlaubskonto in Tagen unverändert.</small>
+            </p>
+          )))}
           {isManager && (
             <div className="month-employee-block">
               <div className="month-employee-head">

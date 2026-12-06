@@ -9,6 +9,16 @@ const summarize = (rows) => buildPayrollMonthlySummary(
 )[0];
 
 describe("payroll ZA accounting", () => {
+  it("includes sourced paid vacation without inventing dates or counting it twice", () => {
+    const employee = { id: 25, name: "Test", work_time_model: "verwaltung", payroll_monthly_absences: [{ month: "2026-08", vacation_hours: 70 }] };
+    const work = { employee_id: 25, work_date: "2026-08-03", work_minutes: 56 * 60 };
+    const [result] = buildPayrollMonthlySummary([work], ["2026-08"], [employee]);
+    expect(result).toMatchObject({ totalHours: 56, payrollHours: 126, monthlyVacationHours: 70, vacationDates: [] });
+    const [dated] = buildPayrollMonthlySummary([work, { employee_id: 25, work_date: "2026-08-04", absence_type: "urlaub", work_minutes: 6 * 60 }], ["2026-08"], [employee]);
+    expect(dated.payrollHours).toBe(126);
+    const [other] = buildPayrollMonthlySummary([work], ["2026-08"], [{ ...employee, payroll_monthly_absences: [] }]);
+    expect(other.payrollHours).toBe(56);
+  });
   it("restricts monthly payroll targets to employment periods and retains actual entries", () => {
     const result=buildPayrollMonthlySummary([{employee_id:1,work_date:'2026-02-16',start_min:480,end_min:960,break_min:0}], ['2026-02'],
       [{id:1,name:'Test',work_time_model:'verwaltung',employment_periods:[{from:'2026-02-09',to:'2026-02-13'}]}])[0];
