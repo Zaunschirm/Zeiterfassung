@@ -1,3 +1,4 @@
+import { payrollMonthlyAbsences, payrollVacationHours, payrollVacationLabel } from "../utils/payrollMonthlyAbsences";
 import { formatEmploymentPeriods, isEmployedOn } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
 import { isReconstructedTimeEntry } from "../utils/reconstructedTime";
@@ -187,7 +188,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       const employee = employeeInfo.name || employeeInfo.code || "—";
       const key = `${employeeInfo.id ?? employee}||${ym}`;
       if (!employeeMonthMap.has(key)) {
-        employeeMonthMap.set(key, { key, employeeId: employeeInfo.id, employee, month: ym, totalMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 });
+        employeeMonthMap.set(key, { key, employeeId: employeeInfo.id, employee, month: ym, totalMinutes: 0, recordedVacationMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 });
       }
     }
 
@@ -203,13 +204,13 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       if (!date || !String(date).startsWith(`${ym}-`)) continue;
 
       const key = `${employeeId || employee}||${ym}`;
-      const current = employeeMonthMap.get(key) || { key, employeeId, employee, month: ym, totalMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 };
+      const current = employeeMonthMap.get(key) || { key, employeeId, employee, month: ym, totalMinutes: 0, recordedVacationMinutes: 0, workDays: new Set(), entryDates: new Set(), vacationDates: [], specialLeaveDates: [], sickDates: [], timeCompDates: [], timeCompHours: 0, holidayRows: [], holidayExtraHours: 0 };
 
       const { total } = splitMinutes(r);
       current.totalMinutes += isTimeCompRow(r) ? 0 : total || 0;
       current.entryDates.add(date);
 
-      if (isVacationRow(r)) current.vacationDates.push(date);
+      if (isVacationRow(r)) { current.vacationDates.push(date); current.recordedVacationMinutes += total || 0; }
       else if (isSpecialLeaveRow(r)) current.specialLeaveDates.push(date);
       else if (isSickRow(r)) current.sickDates.push(date);
       else if (isTimeCompRow(r)) {
@@ -245,7 +246,11 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
     const empInfo = findEmployee(item);
     const sollHours = range ? calcEmployeeSollHoursForRange(empInfo, range.from, range.to, true) : 0;
     const timeCompHours = item.timeCompHours || 0;
-    const payrollHours = totalHours + (item.holidayExtraHours || 0) + timeCompHours;
+    const monthlyAbsences = range ? payrollMonthlyAbsences(empInfo, range.from, range.to) : [];
+    const monthlyVacationHours = payrollVacationHours(monthlyAbsences);
+    // The payroll source is a month total, not extra hours on top of dated vacation.
+    const vacationSupplement = Math.max(0, monthlyVacationHours - h2(item.recordedVacationMinutes || 0));
+    const payrollHours = totalHours + (item.holidayExtraHours || 0) + timeCompHours + vacationSupplement;
     const overtime = payrollHours - sollHours - timeCompHours;
     return {
       key: item.key,
@@ -255,6 +260,8 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       totalHours,
       holidayExtraHours: item.holidayExtraHours || 0,
       payrollHours,
+      monthlyAbsences,
+      monthlyVacationHours,
       timeCompHours,
       workDays: item.workDays.size,
       sollHours,
@@ -379,7 +386,7 @@ export default function YearOverview() {
       try {
         const { data: e } = await supabase
           .from("employees")
-          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
+          .select("id,code,name,role,active,disabled,created_at,updated_at,user_id,permissions,show_in_daily_check,work_time_model,work_time_settings,payroll_monthly_absences,za_start_date,employment_periods,include_in_za_account,vacation_entitlement_days,is_test_employee,include_in_payroll_export")
           .order("name");
 
         const visibleEmployees = filterEmployeesForCurrentUser(e || []);
@@ -497,9 +504,9 @@ export default function YearOverview() {
     }
     return employees.filter(employee => selectedCodes.includes(employee.code)).map(employee => {
       const days = byEmployee.get(String(employee.id));
-      return { employee, urlaub: [...(days?.urlaub || [])].sort(), krank: [...(days?.krank || [])].sort() };
+      return { employee, monthlyAbsences: payrollMonthlyAbsences(employee, activeRange.from, activeRange.to), urlaub: [...(days?.urlaub || [])].sort(), krank: [...(days?.krank || [])].sort() };
     });
-  }, [absenceRows, employees, selectedCodes]);
+  }, [absenceRows, employees, selectedCodes, activeRange]);
 
   const byProject = useMemo(() => {
     const map = new Map();
@@ -1071,7 +1078,7 @@ export default function YearOverview() {
         ]),
         startY: y,
         styles: { fontSize: 9, cellPadding: 3 },
-        headStyles: { fillColor: [123, 74, 45] },
+        headStyles: { fillColor: [127, 84, 39] },
         margin: { left: 40, right: 40 },
       });
       y = (doc.lastAutoTable?.finalY || y) + 18;
@@ -1225,7 +1232,7 @@ export default function YearOverview() {
             ]),
             startY: y + 20,
             styles: { fontSize: 9, cellPadding: 3 },
-            headStyles: { fillColor: [123, 74, 45] },
+            headStyles: { fillColor: [127, 84, 39] },
             margin: { left: 40, right: 40 },
           });
 
@@ -1296,7 +1303,7 @@ export default function YearOverview() {
 
         doc.setFontSize(10);
         const payrollNoteLines = doc.splitTextToSize(
-          "Hinweis: Gesamtstunden inkl. Fahrzeit. Feiertage, die auf einen Arbeitstag laut Arbeitszeitmodell fallen, werden bezahlt. In der Spalte „Lohnstunden gesamt“ sind Feiertagsstunden und ZA-Stunden bereits inbegriffen. Urlaubstage sind mit 0,00 Stunden berücksichtigt. ZA zählt als bezahlte Ausfallzeit, nicht als geleistete Arbeitszeit. Beim Stundensaldo wird der ZA-Verbrauch einmal berücksichtigt. Krankenstandstage werden gemäß hinterlegter Sollzeit automatisch berücksichtigt." +
+          "Hinweis: Gesamtstunden inkl. Fahrzeit. Feiertage, die auf einen Arbeitstag laut Arbeitszeitmodell fallen, werden bezahlt. In der Spalte „Lohnstunden gesamt“ sind Feiertagsstunden und ZA-Stunden bereits inbegriffen. Datierte Urlaubseinträge bleiben unverändert. Belegte monatliche Urlaubsstunden aus Lohnzetteln werden ohne doppelte Anrechnung ergänzt; Tagesdaten und Urlaubstage werden daraus nicht abgeleitet. ZA zählt als bezahlte Ausfallzeit, nicht als geleistete Arbeitszeit. Beim Stundensaldo wird der ZA-Verbrauch einmal berücksichtigt. Krankenstandstage werden gemäß hinterlegter Sollzeit automatisch berücksichtigt." +
             (selectedRows.some(isReconstructedTimeEntry) ? " Enthält rechnerische Nachträge aus vereinbarten Wochenstunden; keine zeitnah erfassten Anwesenheiten." : ""),
           doc.internal.pageSize.getWidth() - 80
         );
@@ -1308,7 +1315,7 @@ export default function YearOverview() {
             "Mitarbeiter",
             "Erfasste Gesamtstunden inkl. Fahrzeit",
             "Feiertagsstunden ergänzt",
-            "Lohnstunden gesamt (inkl. Feiertage und ZA)",
+            "Lohnstunden gesamt (inkl. bezahlter Abwesenheiten)",
             "Arbeitstage",
             "Sollstunden",
             "Zeitausgleich (h)",
@@ -1328,14 +1335,14 @@ export default function YearOverview() {
             row.sollHours.toFixed(2),
             (row.timeCompHours || 0).toFixed(2),
             row.overtime.toFixed(2),
-            payrollAbsenceCell(row.vacationDates),
+            [row.vacationDates.length ? payrollAbsenceCell(row.vacationDates) : "", ...row.monthlyAbsences.map(payrollVacationLabel)].filter(Boolean).join("\n") || "—",
             row.specialLeaveDates.length ? row.specialLeaveDates.join(", ") : "—",
             row.timeCompDates.length ? row.timeCompDates.join(", ") : "—",
             payrollAbsenceCell(row.sickDates),
           ]),
           startY: Math.max(82, 54 + payrollNoteLines.length * 11.5 + 8),
           styles: { fontSize: 8.5, cellPadding: 3 },
-          headStyles: { fillColor: [123, 74, 45] },
+          headStyles: { fillColor: [127, 84, 39] },
           margin: { left: 40, right: 40 },
         });
 
@@ -1344,7 +1351,7 @@ export default function YearOverview() {
           head: [["Mitarbeiter", "Beschäftigungszeiträume (Eintritt bis Austritt)", "Buchungen außerhalb – prüfen"]],
           body: employees.filter(e => isPayrollExportEmployee(e) && pdfOptions.selectedEmployeeCodes.includes(e.code)).map(e => [e.name || e.code, formatEmploymentPeriods(e), [...new Set(selectedRows.filter(r=>String(r.employee_id)===String(e.id) && !isEmployedOn(e,r.work_date)).map(r=>formatDateAT(r.work_date)))].join(", ") || "—"]),
           startY: y, margin: { left: 40, right: 40 },
-          styles: { fontSize: 9, cellPadding: 4 }, headStyles: { fillColor: [123, 74, 45] },
+          styles: { fontSize: 9, cellPadding: 4 }, headStyles: { fillColor: [127, 84, 39] },
         });
         y = (doc.lastAutoTable?.finalY || y) + 16;
         const payrollHolidayRows = payrollSummary.flatMap((row) =>
@@ -1421,7 +1428,7 @@ export default function YearOverview() {
         body: exportBadWeatherRows,
         startY: y + 14,
         styles: { fontSize: 8.5, cellPadding: 3, overflow: "linebreak", valign: "top" },
-        headStyles: { fillColor: [123, 74, 45], textColor: 255 },
+        headStyles: { fillColor: [127, 84, 39], textColor: 255 },
         margin: { left: 40, right: 40 },
       });
       y = (doc.lastAutoTable?.finalY || y) + 14;
@@ -1437,14 +1444,15 @@ export default function YearOverview() {
       doc.text(rangeLabel + " · alle Projekte", 40, headingY + 17);
       autoTable(doc, {
         startY: headingY + 28,
-        head: [["Mitarbeiter", "Abwesenheit", "Datum / Zeitraum", "Summe (Tage)"]],
-        body: exportAbsences.flatMap(({ employee, urlaub, krank }) => [
-          [employee.name || employee.code, "Urlaub", absenceDateRanges(urlaub), urlaub.length],
-          [employee.name || employee.code, "Krankenstand", absenceDateRanges(krank), krank.length],
+        head: [["Mitarbeiter", "Abwesenheit", "Datum / Zeitraum / Quelle", "Summe"]],
+        body: exportAbsences.flatMap(({ employee, urlaub, krank, monthlyAbsences }) => [
+          [employee.name || employee.code, "Urlaub (datierte Einträge)", absenceDateRanges(urlaub), monthlyAbsences.length && !urlaub.length ? "Tage unbekannt" : urlaub.length + " Tage"],
+          ...monthlyAbsences.map(record => [employee.name || employee.code, "Urlaub laut Lohnzettel", record.month + " – Tagesdaten nicht ausgewiesen\n" + (record.source || "Lohnzettel"), record.vacation_hours.toFixed(2) + " h"]),
+          [employee.name || employee.code, "Krankenstand", absenceDateRanges(krank), krank.length + " Tage"],
         ]),
         styles: { fontSize: 9, overflow: "linebreak" },
         columnStyles: { 3: { halign: "right" } },
-        headStyles: { fillColor: [123, 74, 45] },
+        headStyles: { fillColor: [127, 84, 39] },
         margin: { left: 40, right: 40 },
       });
       drewSomething = true;
@@ -1581,7 +1589,7 @@ export default function YearOverview() {
               <button
                 onClick={openPdfDialog}
                 className="hbz-btn hbz-btn-primary"
-                disabled={loading || (!hasData && !absenceSummary.some(row => row.urlaub.length || row.krank.length))}
+                disabled={loading || (!hasData && !absenceSummary.some(row => row.urlaub.length || row.krank.length || row.monthlyAbsences.length))}
               >
                 PDF export
               </button>
@@ -1892,7 +1900,7 @@ export default function YearOverview() {
             <div className="year-table-wrap">
               <table className="year-table">
                 <thead><tr><th>Mitarbeiter</th><th>Urlaubstage</th><th>Krankenstandstage</th></tr></thead>
-                <tbody>{absenceSummary.map(({ employee, urlaub, krank }) => (
+                <tbody>{absenceSummary.map(({ employee, urlaub, krank, monthlyAbsences }) => (
                   <tr key={employee.id}>
                     <td>{employee.name || employee.code}</td>
                     {[urlaub, krank].map((dates, index) => (
@@ -1900,7 +1908,9 @@ export default function YearOverview() {
                         <details><summary>{dates.length} {dates.length === 1 ? "Tag" : "Tage"}</summary>
                           <div style={{ whiteSpace: "normal" }}>{dates.map(formatDateAT).join(", ")}</div>
                         </details>
-                      ) : "0 Tage"}</td>
+                      ) : index === 0 && monthlyAbsences.length ? "Tage nicht ausgewiesen" : "0 Tage"}
+                        {index === 0 && monthlyAbsences.map(record => <p key={record.month} style={{ whiteSpace: "normal" }}>{payrollVacationLabel(record)}<br /><small>{record.source}</small></p>)}
+                      </td>
                     ))}
                   </tr>
                 ))}</tbody>
