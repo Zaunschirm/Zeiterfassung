@@ -14,6 +14,7 @@ import {
   calcEmployeeSollHoursForRange,
 } from "../utils/time";
 import {
+  isAbsenceEntry,
   isSchoolEntry,
   isSpecialLeaveEntry,
   isSickEntry,
@@ -154,7 +155,7 @@ function isTimeCompRow(r) {
 }
 
 function isAbsenceRow(r) {
-  return isVacationRow(r) || isSpecialLeaveRow(r) || isSickRow(r) || isTimeCompRow(r) || isSchoolEntry(r);
+  return isAbsenceEntry(r);
 }
 
 function formatDateAT(value) {

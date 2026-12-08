@@ -33,9 +33,9 @@ describe("time entry validation", () => {
       entry: { employee_id: "emp-1", work_date: "2026-01-06", project_id: "p1", start_min: 420, end_min: 960, break_min: 30 },
     });
     const shortFriday = validateTimeEntry({
-      date: "2026-01-09",
+      date: "2026-01-23",
       employee,
-      entry: { employee_id: "emp-1", work_date: "2026-01-09", project_id: "p1", start_min: 420, end_min: 720, break_min: 0 },
+      entry: { employee_id: "emp-1", work_date: "2026-01-23", project_id: "p1", start_min: 420, end_min: 720, break_min: 0 },
     });
 
     expect(holiday.warnings.some((message) => message.includes("Feiertag"))).toBe(true);

@@ -11,6 +11,20 @@ import {
 const buakEmployee = { role: "mitarbeiter", work_time_model: "buak" };
 
 describe("overtime / ZA helpers", () => {
+  it("keeps BUAK free neutral and requires 9 hours on the replacement Friday", () => {
+    const result = calculateZaBalanceForEmployee({
+      employee: buakEmployee, from: "2026-12-07", to: "2026-12-11",
+      entries: [
+        { work_date: "2026-12-07", absence_type: "buak_frei", start_min: 0, end_min: 0, za_hours: 0 },
+        ...["2026-12-09", "2026-12-10", "2026-12-11"].map(work_date => ({ work_date, start_min: 405, end_min: 975, break_min: 30 })),
+      ],
+    });
+    expect(result).toMatchObject({ worked: 27, soll: 36, usedZa: 0, generated: 0, missingDays: [] });
+    expect(result.days[0]).toMatchObject({ soll: 0, generated: 0, entryStatus: "not_required" });
+    expect(result.days[4]).toMatchObject({ soll: 9, worked: 9, generated: 0 });
+    expect(calculateZaDailyChange({ employee: buakEmployee, date: "2026-12-07" })).toMatchObject({ soll: 0, generated: 0, isMissingEntry: false });
+    expect(calculateZaDailyChange({ employee: buakEmployee, date: "2026-12-11" })).toMatchObject({ soll: 9, generated: -9, isMissingEntry: true });
+  });
   it("uses the 2027 calendar for ZA without double deduction", () => {
     const day = { worked: 0, usedZa: 6, hasZa: true, hasPaidAbsence: false };
     expect(calculateZaDailyChange({ day, employee: buakEmployee, date: "2027-01-22" })).toMatchObject({ soll: 6, usedZa: 6, generated: -6 });
@@ -36,7 +50,7 @@ describe("overtime / ZA helpers", () => {
 
   it("does not double-subtract a full ZA day", () => {
     const day = { worked: 0, usedZa: 9, hasZa: true, hasPaidAbsence: false };
-    expect(calculateZaDailyChange({ day, employee: buakEmployee, date: "2026-01-05" })).toMatchObject({
+    expect(calculateZaDailyChange({ day, employee: buakEmployee, date: "2026-01-07" })).toMatchObject({
       soll: 9,
       usedZa: 9,
       generated: -9,
@@ -46,11 +60,11 @@ describe("overtime / ZA helpers", () => {
   it("does not double-subtract ZA on a mixed work and ZA day", () => {
     const result = calculateZaBalanceForEmployee({
       employee: buakEmployee,
-      from: "2026-01-05",
-      to: "2026-01-05",
+      from: "2026-01-07",
+      to: "2026-01-07",
       entries: [
-        { work_date: "2026-01-05", start_min: 420, end_min: 660, break_min: 0 },
-        { work_date: "2026-01-05", note: "[Zeitausgleich]", za_hours: 5 },
+        { work_date: "2026-01-07", start_min: 420, end_min: 660, break_min: 0 },
+        { work_date: "2026-01-07", note: "[Zeitausgleich]", za_hours: 5 },
       ],
     });
 
@@ -60,9 +74,9 @@ describe("overtime / ZA helpers", () => {
   it("uses the daily target as fallback when a ZA row has no hours", () => {
     const result = calculateZaBalanceForEmployee({
       employee: buakEmployee,
-      from: "2026-01-05",
-      to: "2026-01-05",
-      entries: [{ work_date: "2026-01-05", note: "[Zeitausgleich]" }],
+      from: "2026-01-07",
+      to: "2026-01-07",
+      entries: [{ work_date: "2026-01-07", note: "[Zeitausgleich]" }],
     });
 
     expect(result).toMatchObject({ usedZa: 9, generated: -9, balance: -9 });
@@ -70,15 +84,15 @@ describe("overtime / ZA helpers", () => {
 
   it("keeps vacation and sick days neutral for the ZA balance", () => {
     const day = { worked: 0, usedZa: 0, hasZa: false, hasPaidAbsence: true };
-    expect(calculateZaDailyChange({ day, employee: buakEmployee, date: "2026-01-05" }).generated).toBe(0);
+    expect(calculateZaDailyChange({ day, employee: buakEmployee, date: "2026-01-07" }).generated).toBe(0);
   });
 
   it("keeps school days neutral without paid absence or missing day", () => {
     const result = calculateZaBalanceForEmployee({
       employee: buakEmployee,
-      from: "2026-01-05",
-      to: "2026-01-05",
-      entries: [{ work_date: "2026-01-05", note: "[Schule] Berufsschule", absence_type: "schule" }],
+      from: "2026-01-07",
+      to: "2026-01-07",
+      entries: [{ work_date: "2026-01-07", note: "[Schule] Berufsschule", absence_type: "schule" }],
     });
 
     expect(result).toMatchObject({
@@ -103,15 +117,15 @@ describe("overtime / ZA helpers", () => {
   it("marks an empty required workday as missing without changing the established ZA formula", () => {
     const result = calculateZaBalanceForEmployee({
       employee: buakEmployee,
-      from: "2026-01-05",
-      to: "2026-01-05",
+      from: "2026-01-07",
+      to: "2026-01-07",
       entries: [],
     });
 
     expect(result).toMatchObject({
       generated: -9,
       balance: -9,
-      missingDays: ["2026-01-05"],
+      missingDays: ["2026-01-07"],
       missingSoll: 9,
     });
     expect(result.days[0]).toMatchObject({ entryStatus: "missing", isMissingEntry: true });
@@ -130,9 +144,9 @@ describe("overtime / ZA helpers", () => {
     });
     const vacation = calculateZaBalanceForEmployee({
       employee: buakEmployee,
-      from: "2026-01-05",
-      to: "2026-01-05",
-      entries: [{ work_date: "2026-01-05", note: "[Urlaub]" }],
+      from: "2026-01-07",
+      to: "2026-01-07",
+      entries: [{ work_date: "2026-01-07", note: "[Urlaub]" }],
     });
 
     expect(holiday.missingDays).toEqual([]);

@@ -12,6 +12,16 @@ import {
 } from "./timeEntryAbsences.js";
 
 describe("time entry absence checks", () => {
+  it("recognizes BUAK free without turning it into vacation, sickness or ZA", () => {
+    for (const row of [{ absence_type: "buak_frei" }, { note: "[BUAK frei] laut Kalender" }]) {
+      expect(getTimeEntryAbsenceKind(row)).toBe("BUAK frei");
+      expect(isAbsenceEntry(row)).toBe(true);
+      expect(isVacationEntry(row)).toBe(false);
+      expect(isSickEntry(row)).toBe(false);
+      expect(isTimeCompEntry(row)).toBe(false);
+    }
+    expect(getTimeEntryAbsenceType({ note: "Baustelle frei geräumt" })).toBe("");
+  });
   it("recognizes sick leave, vacation and time compensation", () => {
     expect(getTimeEntryAbsenceKind({ note: "[Krank] eingetragen" })).toBe("Krank");
     expect(getTimeEntryAbsenceKind({ absence_type: "urlaub" })).toBe("Urlaub");

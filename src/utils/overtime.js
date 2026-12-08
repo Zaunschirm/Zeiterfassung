@@ -1,6 +1,7 @@
 import { isEmployedOn } from "./employment.js";
 import { getEmployeeSollHoursForDay, getHolidayName } from "./time.js";
 import {
+  isBuakFreeEntry,
   isSchoolEntry as isSchoolAbsence,
   isSickEntry as isSickAbsence,
   isTimeCompEntry as isTimeCompAbsence,
@@ -89,7 +90,7 @@ export function isZaNeutralAbsence(row) {
 }
 
 export function getEntryWorkHoursForZa(row) {
-  if (!row || isVacationEntry(row) || isSickEntry(row) || isSchoolEntry(row) || isTimeCompEntry(row)) return 0;
+  if (!row || isBuakFreeEntry(row) || isVacationEntry(row) || isSickEntry(row) || isSchoolEntry(row) || isTimeCompEntry(row)) return 0;
 
   const start = Number(row.start_min ?? row.from_min ?? 0);
   const end = Number(row.end_min ?? row.to_min ?? 0);

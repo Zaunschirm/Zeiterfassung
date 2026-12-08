@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { countsAsDietDay, isReconstructedTimeEntry, buildReconstructionWarnings } from "./reconstructedTime.js";
 
 describe("reconstructed contract hours", () => {
+  it("does not create diet days for BUAK free", () => {
+    expect(countsAsDietDay({ absence_type: "buak_frei" })).toBe(false);
+    expect(countsAsDietDay({ note: "[BUAK frei] laut Kalender" })).toBe(false);
+  });
   it("keeps reconstruction and missing vacation dates open even with a balanced month", () => {
     const employee = { id: 25, name: "Test", payroll_monthly_absences: [{ month: "2026-08", vacation_hours: 70 }] };
     const entries = [3, 4].map(d => ({ employee_id: 25, work_date: `2026-08-0${d}`, note: "[Rechnerischer Nachtrag]" }));

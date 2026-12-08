@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
 import { filterVisibleEmployeesForRole } from "../utils/employeeVisibility";
 import { hasPermission } from "../lib/permissions";
-import { getBuakWeekType, getHolidayName, getEmployeeWorkDay, hmToMinutes } from "../utils/time";
+import { getBuakWeekType, getBuakCalendarDay, isEmployeeBuakFreeDay, getHolidayName, getEmployeeWorkDay, hmToMinutes } from "../utils/time";
 import { ensureMonthUnlocked } from "../utils/monthLock";
 import { createTimeEntries, deleteTimeEntry } from "../lib/timeEntries";
 import { getTimeEntryAbsenceType } from "../utils/timeEntryAbsences";
@@ -78,20 +78,18 @@ function dayLabel(dateStr) {
 }
 
 
-function isFriday(dateStr) {
-  return new Date(`${dateStr}T12:00:00`).getDay() === 5;
-}
-
 function getDayStatus(dateStr) {
   const holidayName = getHolidayName(dateStr);
   const weekType = getBuakWeekType(dateStr);
-  const shortWeekFriday = weekType === "kurz" && isFriday(dateStr);
+  const calendarDay = getBuakCalendarDay(dateStr);
 
   return {
     holidayName,
     isHoliday: !!holidayName,
     weekType,
-    shortWeekFriday,
+    buakFree: calendarDay.isFree,
+    replacementDay: calendarDay.isReplacementDay,
+    pairedDate: calendarDay.pairedDate,
   };
 }
 
@@ -102,10 +100,11 @@ function getTimeOffKind(row) {
 
 function isRelevantTimeOff(row) {
   const kind = getTimeOffKind(row);
-  return kind === "nicht_da" || kind === "krank" || kind === "urlaub" || kind === "za" || kind === "schule";
+  return kind === "buak_frei" || kind === "nicht_da" || kind === "krank" || kind === "urlaub" || kind === "za" || kind === "schule";
 }
 
 function timeOffLabel(kind) {
+  if (kind === "buak_frei") return "BUAK frei";
   if (kind === "nicht_da") return "Nicht da";
   if (kind === "krank") return "Krank";
   if (kind === "urlaub") return "Urlaub";
@@ -115,6 +114,7 @@ function timeOffLabel(kind) {
 }
 
 function timeOffStyle(kind) {
+  if (kind === "buak_frei") return { "--project-bg": "#f8eee5", "--project-border": "#CA9D7E", "--project-text": "#7F5427" };
   if (kind === "krank") return { "--project-bg": "#fff7d8", "--project-border": "#d7b84d", "--project-text": "#66500a" };
   if (kind === "urlaub") return { "--project-bg": "#e6f2fb", "--project-border": "#78aed2", "--project-text": "#1d526f" };
   if (kind === "za") return { "--project-bg": "#f1ecff", "--project-border": "#aa95df", "--project-text": "#49327a" };
@@ -170,6 +170,7 @@ export default function WorkAssignments() {
     hasPermission(currentUser || session, "viewAssignments") || hasPermission(currentUser || session, "manageAssignments");
   const canManageAssignments = hasPermission(currentUser || session, "manageAssignments");
   const canEditAssignments = canManageAssignments && !contractorLoadFailed;
+  const absenceSaveInFlight = useRef(false);
 
   const [weekAnchor, setWeekAnchor] = useState(() => formatLocalDate(new Date()));
   const [employees, setEmployees] = useState([]);
@@ -381,7 +382,7 @@ export default function WorkAssignments() {
   useEffect(() => {
     async function fetchEmployeesForAssignments() {
       const selectVariants = [
-        "id, name, role, active, disabled, is_test_employee, vacation_entitlement_days, employment_periods",
+        "id, name, role, active, disabled, is_test_employee, vacation_entitlement_days, employment_periods, work_time_model, work_time_settings",
         "id, name, role, active, disabled, is_test_employee, urlaub_anspruch_tage",
         "id, name, role, active, disabled, is_test_employee, vacation_days",
         "id, name, role, active, disabled, is_test_employee",
@@ -760,7 +761,7 @@ export default function WorkAssignments() {
       await setContractorUnavailable(employeeId, dateStr, true);
       return;
     }
-    if (selectedPlanMode === "krank" || selectedPlanMode === "urlaub" || selectedPlanMode === "schule" || selectedPlanMode === "za") {
+    if (selectedPlanMode === "buak_frei" || selectedPlanMode === "krank" || selectedPlanMode === "urlaub" || selectedPlanMode === "schule" || selectedPlanMode === "za") {
       await addAbsenceToCell(employeeId, dateStr, selectedPlanMode);
       return;
     }
@@ -962,9 +963,9 @@ export default function WorkAssignments() {
   }
 
   async function addAbsenceToCell(employeeId, dateStr, kind) {
-    if (!canEditAssignments) return;
+    if (!canEditAssignments || absenceSaveInFlight.current) return;
 
-    const normalizedKind = kind === "za" ? "za" : kind === "urlaub" ? "urlaub" : kind === "schule" ? "schule" : "krank";
+    const normalizedKind = kind === "buak_frei" ? "buak_frei" : kind === "za" ? "za" : kind === "urlaub" ? "urlaub" : kind === "schule" ? "schule" : "krank";
     const label = timeOffLabel(normalizedKind);
     const status = dayStatusMap.get(dateStr) || getDayStatus(dateStr);
 
@@ -974,6 +975,10 @@ export default function WorkAssignments() {
     }
 
     const employee = employees.find((emp) => String(emp.id) === String(employeeId));
+    if (normalizedKind === "buak_frei" && !isEmployeeBuakFreeDay(employee, dateStr)) {
+      alert("BUAK frei ist nur an einem laut BUAK-Kalender freien Arbeitstag und für Mitarbeiter mit BUAK-Arbeitszeitmodell möglich.");
+      return;
+    }
     const existingTimeOff = getTimeOffRows(employeeId, dateStr);
     if (existingTimeOff.length > 0) {
       alert("An diesem Tag ist bereits eine Abwesenheit oder „Nicht da“ eingetragen.");
@@ -1030,7 +1035,9 @@ export default function WorkAssignments() {
       weather_auto: null,
       weather_manual: null,
       weather_final: null,
-      note: normalizedKind === "za"
+      note: normalizedKind === "buak_frei"
+        ? "[BUAK frei] laut Arbeitszeitkalender, aus Arbeitseinteilung eingetragen"
+        : normalizedKind === "za"
         ? "[Zeitausgleich] aus Arbeitseinteilung eingetragen"
         : normalizedKind === "urlaub"
         ? "[Urlaub] aus Arbeitseinteilung eingetragen"
@@ -1040,28 +1047,35 @@ export default function WorkAssignments() {
     };
 
     try {
+      absenceSaveInFlight.current = true;
       await ensureMonthUnlocked(supabase, dateStr);
       setBusyKey(`${normalizedKind}-${employeeId}-${dateStr}`);
-      if (normalizedKind === "za") {
+      if (normalizedKind === "za" || normalizedKind === "buak_frei") {
         const { data: existingEntries, error: entryError } = await supabase
           .from("time_entries").select("id")
           .eq("employee_id", employeeId).eq("work_date", dateStr).limit(1);
         if (entryError) throw entryError;
         if (existingEntries?.length) {
-          alert("An diesem Tag gibt es bereits eine Zeitbuchung. Ganztägiger ZA kann hier nicht zusätzlich eingetragen werden.");
+          alert(`An diesem Tag gibt es bereits eine Zeitbuchung. ${label} kann hier nicht zusätzlich eingetragen werden.`);
           return;
         }
       }
 
+      // Preserve the existing plan if saving the new BUAK marker fails.
+      const savedBuakRows = normalizedKind === "buak_frei" && assignmentIds.length > 0
+        ? await createTimeEntries(supabase, payload) : [];
       if (assignmentIds.length > 0) {
         const { error: deleteAssignmentError } = await supabase
           .from("work_assignments")
           .delete()
           .in("id", assignmentIds);
-        if (deleteAssignmentError) throw deleteAssignmentError;
+        if (deleteAssignmentError) {
+          for (const row of savedBuakRows) await deleteTimeEntry(supabase, row.id);
+          throw deleteAssignmentError;
+        }
       }
 
-      await createTimeEntries(supabase, payload);
+      if (savedBuakRows.length === 0) await createTimeEntries(supabase, payload);
 
       if (normalizedKind === "urlaub" && employee) {
         await changeVacationCurrentDays(employee, -1, `Urlaub aus Arbeitseinteilung eingetragen: ${dateStr}`);
@@ -1073,6 +1087,7 @@ export default function WorkAssignments() {
       console.error(`[WorkAssignments] ${normalizedKind} insert error:`, e);
       alert(e?.message || e?.details || e?.hint || JSON.stringify(e) || `${label} konnte nicht eingetragen werden.`);
     } finally {
+      absenceSaveInFlight.current = false;
       setBusyKey("");
     }
   }
@@ -1227,7 +1242,7 @@ export default function WorkAssignments() {
     const kind = getTimeOffKind(row);
     if (!isRelevantTimeOff(row)) return;
 
-    const label = kind === "za" ? "Zeitausgleich" : kind === "urlaub" ? "Urlaub" : kind === "schule" ? "Schule" : "Krankenstand";
+    const label = timeOffLabel(kind);
     const dateStr = String(row.work_date || "").slice(0, 10);
     if (!window.confirm(`${label} aus der Arbeitseinteilung löschen?`)) return;
 
@@ -1254,7 +1269,7 @@ export default function WorkAssignments() {
           rows: getCellRows(employee.id, dateStr),
           timeOff: getTimeOffRows(employee.id, dateStr),
         }))
-        .filter((entry) => entry.rows.length > 0 || entry.timeOff.length > 0);
+        .filter((entry) => entry.rows.length > 0 || entry.timeOff.length > 0 || isEmployeeBuakFreeDay(entry.employee, dateStr));
 
       return { dateStr, rows: dayRows };
     });
@@ -1290,7 +1305,7 @@ export default function WorkAssignments() {
         <div className="workassign-dispo-toolbar">
             <div className="help">
             {canEditAssignments
-              ? "Projekt, Krank, Urlaub, ZA oder Schule auswählen und danach in die gewünschte Zelle klicken. Urlaub/ZA aus Urlaub/ZA wird automatisch angezeigt."
+              ? "Projekt oder Abwesenheit auswählen und danach in die gewünschte Zelle klicken. BUAK-freie Tage werden laut Arbeitszeitmodell angezeigt."
               : "Hier siehst du die Arbeitseinteilung der Woche. Änderungen sind mit deinem Benutzer nicht erlaubt."}
           </div>
 
@@ -1310,7 +1325,7 @@ export default function WorkAssignments() {
           <span><i className="legend-dot legend-yellow" /> offen</span>
           <span><i className="legend-dot legend-red" /> keine Einteilung</span>
           <span><i className="legend-dot legend-holiday" /> Feiertag gesperrt</span>
-          <span><i className="legend-dot legend-short" /> Kurzwoche frei / überschreibbar</span>
+          <span><i className="legend-dot legend-short" /> BUAK frei laut Kalender / überschreibbar</span>
         </div>
 
         {error ? <div className="year-error-box">{error}</div> : null}
@@ -1321,12 +1336,21 @@ export default function WorkAssignments() {
         <div className="workassign-project-palette-head">
           <div>
             <div className="month-card-title">Abwesenheit</div>
-            <div className="help">Krank, Urlaub, ZA oder Schule auswählen und danach unten in die gewünschte Zelle klicken.</div>
+            <div className="help">Abwesenheit auswählen und danach unten in die gewünschte Zelle klicken.</div>
           </div>
-          {selectedPlanMode === "krank" || selectedPlanMode === "urlaub" || selectedPlanMode === "schule" || selectedPlanMode === "za" || selectedPlanMode === "nicht_da" ? <span className="badge">{`${timeOffLabel(selectedPlanMode)} aktiv`}</span> : null}
+          {selectedPlanMode !== "project" ? <span className="badge">{`${timeOffLabel(selectedPlanMode)} aktiv`}</span> : null}
         </div>
 
         <div className="workassign-absence-tools" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+          <button
+            type="button"
+            className={`hbz-chip ${selectedPlanMode === "buak_frei" ? "active" : ""}`}
+            aria-pressed={selectedPlanMode === "buak_frei"}
+            onClick={() => { setSelectedPlanMode("buak_frei"); setSelectedProjectId(""); if (projectRef.current) projectRef.current.value = ""; }}
+            title="Laut BUAK-Kalender frei: keine Stunden, kein Urlaubs- oder ZA-Abzug, keine Diäten"
+          >
+            BUAK frei
+          </button>
           <button
             type="button"
             className={`hbz-chip ${selectedPlanMode === "krank" ? "active" : ""}`}
@@ -1486,9 +1510,10 @@ export default function WorkAssignments() {
                 const projectsForDay = day.rows.flatMap((entry) => entry.rows);
                 const timeOffForDay = day.rows.flatMap((entry) => entry.timeOff || []);
                 const status = dayStatusMap.get(day.dateStr) || getDayStatus(day.dateStr);
+                const buakFree = day.rows.some((entry) => isEmployeeBuakFreeDay(entry.employee, day.dateStr));
                 const rowClass = status.isHoliday
                   ? "holiday"
-                  : status.shortWeekFriday
+                  : buakFree && projectsForDay.length === 0 && timeOffForDay.length === 0
                     ? "short-free"
                     : projectsForDay.length > 0
                       ? "assigned"
@@ -1506,10 +1531,10 @@ export default function WorkAssignments() {
                     <div className="workassign-compact-projects">
                       {status.isHoliday ? (
                         <span className="workassign-day-note holiday">Feiertag: {status.holidayName}</span>
-                      ) : status.shortWeekFriday && projectsForDay.length === 0 && timeOffForDay.length === 0 ? (
-                        <span className="workassign-day-note short-free">Kurzwoche frei / überschreibbar</span>
+                      ) : buakFree && projectsForDay.length === 0 && timeOffForDay.length === 0 ? (
+                        <span className="workassign-day-note short-free">BUAK frei laut Kalender</span>
                       ) : projectsForDay.length === 0 && timeOffForDay.length === 0 ? (
-                        <span className="workassign-compact-empty">frei / keine Einteilung</span>
+                        <span className="workassign-compact-empty">Noch keine Einteilung</span>
                       ) : (
                         <>
                           {timeOffForDay.map((row) => {
@@ -1557,13 +1582,14 @@ export default function WorkAssignments() {
                     return (
                       <th
                         key={dateStr}
-                        className={`${status.isHoliday ? "workassign-day-holiday" : ""} ${status.shortWeekFriday ? "workassign-day-shortfree" : ""}`}
+                        className={`${status.isHoliday ? "workassign-day-holiday" : ""} ${status.buakFree ? "workassign-day-shortfree" : ""}`}
                       >
                         <div className="workassign-day-headline">
                           <div className="workassign-day-short">{dayShort(dateStr)}</div>
                           <div className="workassign-day-date">{dayLabel(dateStr)}</div>
                           {status.isHoliday ? <div className="workassign-day-tag holiday">{status.holidayName}</div> : null}
-                          {!status.isHoliday && status.shortWeekFriday ? <div className="workassign-day-tag shortfree">Kurzwoche frei</div> : null}
+                          {!status.isHoliday && status.buakFree ? <div className="workassign-day-tag shortfree">BUAK frei{status.pairedDate ? <><br />Einarbeitung {dayLabel(status.pairedDate)}</> : null}</div> : null}
+                          {status.replacementDay ? <div className="workassign-day-tag">BUAK Einarbeitung · 9 h</div> : null}
                         </div>
                       </th>
                     );
@@ -1612,11 +1638,12 @@ export default function WorkAssignments() {
                         const cellKey = `${employee.id}__${dateStr}`;
                         const status = dayStatusMap.get(dateStr) || getDayStatus(dateStr);
                         const outsideEmployment = !isEmployedOn(employee, dateStr);
+                        const buakFree = isEmployeeBuakFreeDay(employee, dateStr);
                         const isLocked = status.isHoliday || (outsideEmployment && cellRows.length === 0 && absenceRows.length === 0);
                         const isEmpty = cellRows.length === 0 && absenceRows.length === 0;
                         const cellStatusClass = isLocked
                           ? "workassign-cell-holiday"
-                          : status.shortWeekFriday && isEmpty
+                          : buakFree && isEmpty
                             ? "workassign-cell-shortfree"
                             : isEmpty
                               ? "workassign-cell-open"
@@ -1646,8 +1673,8 @@ export default function WorkAssignments() {
                               {outsideEmployment && !isEmpty && <small>Buchung außerhalb der Beschäftigung – prüfen</small>}
                               {isLocked ? (
                                 <div className="workassign-cell-locked">{outsideEmployment ? "Nicht beschäftigt" : <>Feiertag<br /><strong>{status.holidayName}</strong></>}</div>
-                              ) : status.shortWeekFriday && cellRows.length === 0 && absenceRows.length === 0 ? (
-                                <div className="workassign-cell-shortfree-note">Kurzwoche frei<br /><small>überschreibbar</small></div>
+                              ) : buakFree && cellRows.length === 0 && absenceRows.length === 0 ? (
+                                <div className="workassign-cell-shortfree-note">BUAK frei<br /><small>laut Kalender · überschreibbar</small></div>
                               ) : cellRows.length === 0 && absenceRows.length === 0 ? (
                                 <div className="workassign-cell-empty">—</div>
                               ) : (

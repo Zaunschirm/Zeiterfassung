@@ -240,6 +240,34 @@ export function getBuakWeekLabel(dateStr) {
   return `KW ${wk}`;
 }
 
+// Einarbeitung laut WKO Arbeitszeitkalender 2026, Kurz/Lang (beide Halbjahre):
+// https://www.wko.at/stmk/gewerbe-handwerk/bau/arbeitszeitkalender-2026.pdf
+// Der freie Montag wird mit seinen 9 Stunden auf den Freitag verschoben.
+const BUAK_DAY_OVERRIDES = {
+  "2026-01-05": { hours: 0, pairedDate: "2026-01-09" },
+  "2026-01-09": { hours: 9, pairedDate: "2026-01-05" },
+  "2026-12-07": { hours: 0, pairedDate: "2026-12-11" },
+  "2026-12-11": { hours: 9, pairedDate: "2026-12-07" },
+};
+
+export function getBuakCalendarDay(dateStr) {
+  const iso = normalizeDateStr(dateStr);
+  const override = BUAK_DAY_OVERRIDES[iso];
+  const weekday = getIsoWeekday(iso);
+  const known = !!getBuakWeekType(iso);
+  return {
+    isFree: known && weekday >= 1 && weekday <= 5 && !getHolidayName(iso)
+      && getBuakSollHoursForDay(iso) === 0,
+    isReplacementDay: !!override && override.hours > 0,
+    pairedDate: override?.pairedDate || "",
+  };
+}
+
+export function isEmployeeBuakFreeDay(employee, dateStr) {
+  return !!employee && getEmployeeWorkTimeModel(employee) === "buak"
+    && isEmployedOn(employee, dateStr) && getBuakCalendarDay(dateStr).isFree;
+}
+
 // Sollstunden pro Tag
 export function getBuakSollHoursForDay(dateStr) {
   const iso = normalizeDateStr(dateStr);
@@ -247,6 +275,8 @@ export function getBuakSollHoursForDay(dateStr) {
 
   const t = getBuakWeekType(iso);
   if (!t) return 0;
+
+  if (BUAK_DAY_OVERRIDES[iso]) return BUAK_DAY_OVERRIDES[iso].hours;
 
   const d = new Date(iso + "T12:00:00");
   if (isNaN(d.getTime())) return 0;
