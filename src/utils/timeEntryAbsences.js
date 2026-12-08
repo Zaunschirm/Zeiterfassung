@@ -4,6 +4,10 @@ export function getTimeEntryAbsenceType(entry) {
     entry?.absence_type || entry?.absenceType || ""
   ).toLowerCase();
 
+  if (absenceType === "buak_frei" || note.includes("[buak frei]")) {
+    return "buak_frei";
+  }
+
   if (
     absenceType === "krank" ||
     absenceType === "krankenstand" ||
@@ -42,6 +46,7 @@ export function getTimeEntryAbsenceType(entry) {
 
 export function getTimeEntryAbsenceKind(entry) {
   const type = getTimeEntryAbsenceType(entry);
+  if (type === "buak_frei") return "BUAK frei";
   if (type === "krank") return "Krank";
   if (type === "urlaub") return "Urlaub";
   if (type === "sonderurlaub") return "Sonderurlaub";
@@ -58,6 +63,9 @@ export const isSpecialLeaveEntry = (entry) =>
 
 export const isSchoolEntry = (entry) =>
   getTimeEntryAbsenceType(entry) === "schule";
+
+export const isBuakFreeEntry = (entry) =>
+  getTimeEntryAbsenceType(entry) === "buak_frei";
 
 export const isSickEntry = (entry) =>
   getTimeEntryAbsenceType(entry) === "krank";

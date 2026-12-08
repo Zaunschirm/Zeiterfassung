@@ -1,4 +1,5 @@
 import { payrollMonthlyAbsences } from "./payrollMonthlyAbsences.js";
+import { isBuakFreeEntry } from "./timeEntryAbsences.js";
 
 export const RECONSTRUCTED_TIME_PREFIX = "[Rechnerischer Nachtrag]";
 
@@ -8,7 +9,7 @@ export function isReconstructedTimeEntry(entry) {
 
 // Reconstructed contract hours do not establish an actual trip or allowance.
 export function countsAsDietDay(entry) {
-  return !isReconstructedTimeEntry(entry);
+  return !isReconstructedTimeEntry(entry) && !isBuakFreeEntry(entry);
 }
 export function buildReconstructionWarnings({ entries = [], employees = [], from, to }) {
   const employeeMap = new Map(employees.map(e => [String(e.id), e]));

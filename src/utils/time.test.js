@@ -3,6 +3,8 @@ import {
   calcBuakSollHoursForMonth,
   calcBuakSollHoursForYear,
   getBuakWeekType,
+  getBuakCalendarDay,
+  isEmployeeBuakFreeDay,
   calcEmployeeSollHoursForRange,
   getAustrianHolidays,
   getBuakSollHoursForDay,
@@ -42,10 +44,42 @@ describe("BUAK time model", () => {
     expect(getHolidayName("2027-05-27")).toBe("Fronleichnam");
   });
   it("calculates short weeks with Monday to Thursday and no Friday hours", () => {
-    expect(getBuakWeekLabel("2026-01-05")).toBe("KW 2 - Kurze Woche");
-    expect(getBuakSollHoursForDay("2026-01-05")).toBe(9);
-    expect(getBuakSollHoursForDay("2026-01-08")).toBe(9);
-    expect(getBuakSollHoursForDay("2026-01-09")).toBe(0);
+    expect(getBuakWeekLabel("2026-01-19")).toBe("KW 4 - Kurze Woche");
+    expect(getBuakSollHoursForDay("2026-01-19")).toBe(9);
+    expect(getBuakSollHoursForDay("2026-01-22")).toBe(9);
+    expect(getBuakSollHoursForDay("2026-01-23")).toBe(0);
+  });
+
+  it("moves 9 hours from the free Monday to the replacement Friday in both 2026 calendar exceptions", () => {
+    const employee = { work_time_model: "buak" };
+    for (const [monday, friday] of [["2026-01-05", "2026-01-09"], ["2026-12-07", "2026-12-11"]]) {
+      expect(getBuakSollHoursForDay(monday)).toBe(0);
+      expect(getBuakSollHoursForDay(friday)).toBe(9);
+      expect(getBuakCalendarDay(monday)).toMatchObject({ isFree: true, pairedDate: friday });
+      expect(getBuakCalendarDay(friday)).toMatchObject({ isFree: false, isReplacementDay: true, pairedDate: monday });
+      expect(calcEmployeeSollHoursForRange(employee, monday, friday)).toBe(36);
+      expect(getEmployeeWorkDay(employee, monday).requiredMinutes).toBe(0);
+      expect(getEmployeeWorkDay(employee, friday).requiredMinutes).toBe(540);
+    }
+    expect(getBuakSollHoursForDay("2026-12-08")).toBe(9);
+    expect(getHolidayName("2026-12-08")).toBeTruthy();
+    expect(getHolidayName("2026-12-07")).toBeFalsy();
+    expect(calcBuakSollHoursForMonth("2026-12")).toBe(177);
+  });
+
+  it("limits BUAK free days to employed BUAK staff, known weekdays and non-holidays", () => {
+    const employee = { work_time_model: "buak", employment_periods: [{ from: "2026-01-01", to: "2026-12-31" }] };
+    expect(isEmployeeBuakFreeDay(employee, "2026-12-07")).toBe(true);
+    expect(isEmployeeBuakFreeDay(employee, "2026-12-04")).toBe(true);
+    for (const date of ["2026-12-06", "2026-12-08", "2026-12-11", "2028-12-04"]) {
+      expect(isEmployeeBuakFreeDay(employee, date)).toBe(false);
+    }
+    expect(isEmployeeBuakFreeDay({ ...employee, employment_periods: [{ from: "2026-01-01", to: "2026-11-05" }] }, "2026-12-07")).toBe(false);
+    for (const model of ["verwaltung", "individuell"]) {
+      const office = { work_time_model: model };
+      expect(isEmployeeBuakFreeDay(office, "2026-12-07")).toBe(false);
+      expect(getEmployeeSollHoursForDay(office, "2026-12-07")).toBe(getEmployeeSollHoursForDay(office, "2026-11-30"));
+    }
   });
 
   it("calculates long weeks with a six hour Friday", () => {

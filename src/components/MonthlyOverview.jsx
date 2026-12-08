@@ -24,6 +24,7 @@ import {
 } from "../utils/monthLock";
 import {
   isAbsenceEntry,
+  isBuakFreeEntry,
   isSchoolEntry,
   isSpecialLeaveEntry,
   isSickEntry,
@@ -1411,7 +1412,7 @@ export default function MonthlyOverview() {
       const badWeather = isBadWeatherRow(r);
       const mins = entryMinutes(r);
       const pureWork = getPureWorkMinutes(r);
-      const isActualWork = !vacation && !sick && !timeComp && !school && !badWeather;
+      const isActualWork = !isAbsenceRow(r) && !badWeather;
       if (isActualWork) {
         d.minutes += mins;
         d.travel += getTravel(r) || 0;
@@ -1994,6 +1995,8 @@ export default function MonthlyOverview() {
 
         d.rows.push(r);
         d.datesWithAnyEntry.add(r.work_date);
+
+        if (isBuakFreeEntry(r)) return;
 
         if (isVacation) {
           d.vacationDates.push(r.work_date);
