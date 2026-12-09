@@ -2365,6 +2365,11 @@ function importCsv(event) {
   const reader = new FileReader();
   reader.onload = async () => {
     const lines = String(reader.result).split(/\r?\n/).filter(Boolean);
+    if (lines[0]?.includes("Wimmer-Artikelnummer") && lines[0]?.includes("QR-Inhalt")) {
+      alert("Diese Datei bitte über „Wimmer-Artikel ergänzen“ öffnen. Die vorhandene Liste wird nicht ersetzt.");
+      event.target.value = "";
+      return;
+    }
     const imported = rowsToItems(lines.slice(1).map(parseCsvLine));
     await enrichPricesFromCatalog(imported);
 
@@ -2654,3 +2659,126 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 }
+
+
+// Private, local-file-only Wimmer import. Never ship supplier rows as app assets.
+(() => {
+/** Build a dry-run plan from the Wimmer QR mapping; this cannot mutate inventory. */
+function csvRows(text) {
+  const all=[]; let row=[], cell="", quoted=false;
+  const src=String(text ?? "").replace(/^\uFEFF/, "");
+  for (let i=0;i<src.length;i++) {
+    const c=src[i];
+    if (quoted) {
+      if (c === '"') {
+        if (src[i+1] === '"') { cell+='"'; i++; }
+        else quoted=false;
+      } else cell+=c;
+    } else if (c === '"' && cell === "") quoted=true;
+    else if (c === ";" || c === "\n") {
+      row.push(cell.replace(/\r$/, "")); cell="";
+      if (c === "\n") { all.push(row); row=[]; }
+    } else cell+=c;
+  }
+  if (quoted) throw new Error("CSV enthält ein nicht geschlossenes Textfeld.");
+  if (cell || row.length) all.push([...row,cell.replace(/\r$/, "")]);
+  return all.filter(r=>r.some(c=>c.trim()));
+}
+
+const norm=value=>String(value ?? "").trim().toUpperCase();
+
+function readWarehouseQrMapping(text) {
+  const [header=[],...body]=csvRows(text);
+  const fields=["Position","Artikelname","Wimmer-Artikelnummer","QR-Inhalt"];
+  const cols=fields.map(f=>header.indexOf(f));
+  if (cols.some(i=>i<0)) throw new Error("Bitte die Artikel-QR-Zuordnung auswählen, keine Druckdaten-CSV.");
+  const seen=new Set(), positions=new Set();
+  return body.map((r)=>{
+    const [position,name,sku,code]=cols.map(i=>String(r[i] ?? "").trim());
+    if (!position || !name || !/^(?:WIM|HZ):[A-Z0-9][A-Z0-9./_-]*$/i.test(code)) throw new Error("Ungültige Artikelzeile: "+position);
+    if (seen.has(norm(code)) || positions.has(position)) throw new Error("Doppelte Position oder QR-Kennung: "+position);
+    seen.add(norm(code)); positions.add(position);
+    return { position,name,sku,code };
+  });
+}
+
+function previewWarehouseQrIntake(existing, rows) {
+  return rows.map(source=>{
+    const byCode=existing.filter(item=>norm(item.code)===norm(source.code));
+    const bySku=source.sku?existing.filter(item=>norm(item.sku)===norm(source.sku)):[];
+    const matches=[...new Set([...byCode,...bySku])];
+    if (matches.length>1) return {status:"conflict",source};
+    if (!matches.length) return {status:"new",source,stockKnown:false};
+    const item=matches[0];
+    if ((byCode.length && source.sku && item.sku && norm(source.sku)!==norm(item.sku)) ||
+        (item.code && /^(?:WIM|HZ):/i.test(item.code) && norm(item.code)!==norm(source.code))) {
+      return {status:"conflict",source};
+    }
+    return {status:byCode.length?"linked":"link",source,itemId:item.id};
+  });
+}
+
+function appendWimmerItems(existing, plan, newId, classify) {
+  return [...existing, ...plan.filter(row=>row.status==="new").map(({source})=>{
+    const item={id:newId(),name:source.name,sku:source.sku,code:source.code,
+      shortCode:"",category:"Befestigungsmittel",unit:"Stk",quantity:0,minimum:0,
+      location:"",supplier:"Wimmer",note:"Noch nicht gezählt. Einheit und Anfangsbestand prüfen.",
+      listed:true};
+    return classify(item);
+  })];
+}
+
+function setupWimmerImport() {
+  const csv = elements.importCsvInput;
+  const anchor = csv?.closest("label");
+  if (!anchor) return;
+  const choose = document.createElement("button");
+  choose.type="button";
+  choose.id="appendWimmerArticlesBtn";
+  choose.className="secondary";
+  choose.textContent="Wimmer-Artikel ergänzen";
+  const input = document.createElement("input");
+  input.type="file";
+  input.accept=".csv,text/csv";
+  input.hidden=true;
+  anchor.after(choose,input);
+  choose.addEventListener("click",()=>input.click());
+  input.addEventListener("change",async()=>{
+    const file=input.files[0];
+    if (!file) return;
+    choose.disabled=true;
+    try {
+      if(file.size>250000) throw new Error("Bitte die Artikel-QR-Zuordnung auswählen.");
+      const rows=readWarehouseQrMapping(await file.text());
+      if (!rows.length) throw new Error("Die Datei enthält keine Artikel.");
+      const stored=localStorage.getItem(STORAGE_KEY);
+      const existing=stored===null ? items : JSON.parse(stored);
+      if(!Array.isArray(existing)) throw new Error("Die vorhandene Liste konnte nicht sicher gelesen werden.");
+      const preview=previewWarehouseQrIntake(existing,rows);
+      const count=(status)=>preview.filter(row=>row.status===status).length;
+      const fresh=count("new");
+      const held=preview.filter(row=>["link","conflict"].includes(row.status));
+      const detail=held.length ? "\nNicht geändert (Position prüfen): "+held.map(x=>x.source.position).join(", "):"";
+      const summary=fresh+" neue Artikel, "+count("linked")+" bereits vorhanden, "+held.length+" zum Abgleichen."+detail;
+      if (!fresh) {alert(summary);return;}
+      if (!confirm(summary+"\n\nVorhandene Artikel bleiben unverändert. Neue Artikel sind noch nicht gezählt. Ergänzen?")) return;
+      if (localStorage.getItem(STORAGE_KEY)!==stored) throw new Error("Die Artikelliste hat sich inzwischen geändert. Bitte neu laden und nochmals prüfen.");
+      const next=appendWimmerItems(existing,preview,()=>crypto.randomUUID(),(item)=>{
+        const dims=detectDimensions(item);
+        return {...item,subcategory:detectSubcategory(item),diameter:dims.diameter,length:dims.length};
+      });
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
+      items=next;
+      setView("inventory");
+      resetFilters();
+      alert(fresh+" Wimmer-Artikel ergänzt. Keine vorhandenen Bestände geändert.");
+    } catch (error) {
+      alert("Wimmer-Liste: "+error.message);
+    } finally {
+      choose.disabled=false;
+      input.value="";
+    }
+  });
+}
+setupWimmerImport();
+})();
