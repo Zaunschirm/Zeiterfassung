@@ -46,6 +46,14 @@
       "dest": "/api/$1"
     },
     {
+      "src": "/lagerverwaltung/(index\\.html|app\\.js|styles\\.css)",
+      "dest": "/lagerverwaltung/$1"
+    },
+    {
+      "src": "/lagerverwaltung/.*\\.csv",
+      "status": 404
+    },
+    {
       "src": "/(.*)",
       "dest": "/index.html"
     }
