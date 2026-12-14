@@ -370,6 +370,9 @@ export default async function handler(req, res) {
   }
 
   const role = String(session.role || "mitarbeiter").toLowerCase();
+  if (req.method !== "GET" && session.permissions?.readOnly === true) {
+    return json(req, res, 403, { ok: false, error: "Nur Lesezugriff. Torsteuerung ist gesperrt." });
+  }
   const needsGatePin = role !== "admin" && role !== "teamleiter";
 
   if (req.method === "GET") {

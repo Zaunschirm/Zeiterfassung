@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { canEditTimeEntry, getUserPermissions } from "./permissions.js";
+import { canEditTimeEntry, getUserPermissions, isReadOnlyUser } from "./permissions.js";
 
 describe("user permissions", () => {
+  it("read-only overrides stale write grants while preserving viewing rights", () => {
+    const user = { role: "mitarbeiter", permissions: { readOnly: true, writeAllTime: true, editOwnTime: true, deleteOwnTime: true, viewMonthlyOverview: true, viewAssignments: true } };
+    const p = getUserPermissions(user);
+    expect(isReadOnlyUser(user)).toBe(true);
+    for (const [key, value] of Object.entries(p)) if (/^(write|edit|delete|manage)/.test(key)) expect(value).toBe(false);
+    expect(p.viewMonthlyOverview).toBe(true);
+    expect(p.viewAssignments).toBe(true);
+    expect(p.viewYearOverview).toBe(false);
+  });
   it("honors revoked team leader rights and keeps own-entry rights separate", () => {
     const user = { role: "teamleiter", permissions: { editAllTime: false, deleteAllTime: false, deleteOwnTime: false } };
     const p = getUserPermissions(user);

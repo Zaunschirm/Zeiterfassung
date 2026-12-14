@@ -1,3 +1,7 @@
+export const isReadOnlyUser = (user) => user?.permissions?.readOnly === true;
+
+export const READ_ONLY_PATHS = ["/zeiterfassung", "/arbeitseinteilung", "/monatsuebersicht", "/jahresuebersicht"];
+
 export function getUserPermissions(user) {
   const role = user?.role || "mitarbeiter";
   const permissions = user?.permissions || {};
@@ -61,10 +65,16 @@ export function getUserPermissions(user) {
     },
   };
 
-  return {
+  const resolved = {
     ...(roleDefaults[role] || roleDefaults.mitarbeiter),
     ...permissions,
   };
+  if (isReadOnlyUser(user)) {
+    for (const key of Object.keys(resolved)) {
+      if (/^(write|edit|delete|manage)/.test(key)) resolved[key] = false;
+    }
+  }
+  return resolved;
 }
 
 export function hasPermission(user, permission) {

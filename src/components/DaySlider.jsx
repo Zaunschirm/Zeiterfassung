@@ -2,7 +2,7 @@ import { isEmployedOn, hasEmploymentInRange } from "../utils/employment";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
-import { canEditTimeEntry, getUserPermissions } from "../lib/permissions";
+import { canEditTimeEntry, getUserPermissions, isReadOnlyUser } from "../lib/permissions";
 import {
   createTimeEntries,
   deleteTimeEntry,
@@ -1716,8 +1716,8 @@ export default function DaySlider() {
         <div className="time-entry-form-heading">
           <span className="time-entry-form-icon" aria-hidden="true">＋</span>
           <div>
-            <div className="month-card-title">Zeit eintragen</div>
-            <div className="month-main-subtitle">Projekt, Arbeitszeit und Abwesenheit</div>
+            <div className="month-card-title">{canCreateTimeEntries ? "Zeit eintragen" : "Stunden ansehen"}</div>
+            <div className="month-main-subtitle">{canCreateTimeEntries ? "Projekt, Arbeitszeit und Abwesenheit" : "Datum für die Tagesübersicht auswählen"}</div>
           </div>
         </div>
 
@@ -1737,7 +1737,7 @@ export default function DaySlider() {
             <select
               className="hbz-select"
               value={projectId ?? ""}
-              disabled={absenceType === "krank" || absenceType === "urlaub" || absenceType === "sonderurlaub"}
+              disabled={!canCreateTimeEntries || absenceType === "krank" || absenceType === "urlaub" || absenceType === "sonderurlaub"}
               onChange={(e) => setProjectId(e.target.value || null)}
             >
               <option value="">— ohne Projekt —</option>
@@ -1750,7 +1750,7 @@ export default function DaySlider() {
           </div>
         </div>
 
-        {assignmentSuggestions.length > 0 && absenceType !== "krank" && absenceType !== "urlaub" && absenceType !== "sonderurlaub" && (
+        {canCreateTimeEntries && assignmentSuggestions.length > 0 && absenceType !== "krank" && absenceType !== "urlaub" && absenceType !== "sonderurlaub" && (
           <div className="assignment-prefill-box">
             <div className="assignment-prefill-head">
               <strong>Arbeitseinteilung</strong>
@@ -1789,7 +1789,7 @@ export default function DaySlider() {
           />
         ) : null}
 
-        {projectAddress && absenceType !== "krank" && absenceType !== "urlaub" && absenceType !== "sonderurlaub" && (
+        {canCreateTimeEntries && projectAddress && absenceType !== "krank" && absenceType !== "urlaub" && absenceType !== "sonderurlaub" && (
           <div
             className="help"
             style={{
@@ -1848,7 +1848,7 @@ export default function DaySlider() {
           </div>
         )}
 
-        {isMobile && (
+        {canCreateTimeEntries && isMobile && (
           <div className="mobile-time-entry">
             {selectedWorkDayDefaults?.active && (
             <div className="help" style={{ margin: "8px 0" }}>
@@ -1912,7 +1912,7 @@ export default function DaySlider() {
           </div>
         )}
 
-        {!isMobile && (
+        {canCreateTimeEntries && !isMobile && (
           <>
         <div className="month-summary-grid" style={{ marginTop: 16 }}>
           {summaryCards.map((card) => (
@@ -2295,7 +2295,7 @@ onClick={applySonderurlaubDefaults}
         )}
       </div>
 
-      <PushSettings currentUser={currentUser || employeeRow || session} />
+      {!isReadOnlyUser(currentUser || session) && <PushSettings currentUser={currentUser || employeeRow || session} />}
 
       <div className="hbz-card month-main-card">
         <div className="month-main-header">

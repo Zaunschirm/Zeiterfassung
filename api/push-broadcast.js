@@ -195,6 +195,7 @@ export default async function handler(req, res) {
 
   const session = await refreshAppActor(verifySessionToken(req));
   if (!session) return json(req, res, 401, { ok: false, error: "Bitte neu einloggen." });
+  if (session.permissions?.readOnly === true) return json(req, res, 403, { ok: false, error: "Nur Lesezugriff. Nachrichten senden ist gesperrt." });
 
   const role = String(session.role || "").trim().toLowerCase();
   if (role !== "admin") {
