@@ -179,7 +179,9 @@ function eachDateBetween(from, to) {
   return out;
 }
 
-export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmployees = []) {
+export function buildPayrollMonthlySummary(sourceRows, monthList, employees = []) {
+  const selectedEmployees = employees.filter(isPayrollExportEmployee);
+  if (!selectedEmployees.length) return [];
   const employeeMonthMap = new Map();
   const employeeById = new Map(selectedEmployees.map((employee) => [String(employee.id), employee]));
   const findEmployee = (item) => employeeById.get(String(item.employeeId)) || {};
@@ -198,7 +200,7 @@ export function buildPayrollMonthlySummary(sourceRows, monthList, selectedEmploy
       // A present ID is authoritative. Name fallback is only safe when unique.
       const nameMatches = selectedEmployees.filter((e) => (e.name || e.code || "—") === r.employee_name);
       const employeeInfo = rowEmployeeId ? employeeById.get(rowEmployeeId) : (nameMatches.length === 1 ? nameMatches[0] : null);
-      if (selectedEmployees.length && !employeeInfo) continue;
+      if (!employeeInfo) continue;
       const employeeId = employeeInfo?.id ?? rowEmployeeId;
       const employee = employeeInfo?.name || employeeInfo?.code || r.employee_name || rowEmployeeId || "—";
       const date = r.work_date || "";
@@ -1004,9 +1006,7 @@ export default function YearOverview() {
     const payrollSummary = buildPayrollMonthlySummary(
       selectedRows,
       activeRange.monthList,
-      employees
-        .filter(isPayrollExportEmployee)
-        .filter((e) => pdfOptions.selectedEmployeeCodes.includes(e.code))
+      employees.filter((e) => pdfOptions.selectedEmployeeCodes.includes(e.code))
     );
 
     const selectedEmployeeCount = uniq(

@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabase";
 import { getSession } from "../lib/session";
 import { addPdfFooters, addPdfHeader, addPdfWatermarks, brandedTable, PDF_BRAND } from "../utils/pdfBranding";
 import { formatCalculatedNumber, parseCalculatedNumber } from "../utils/calculatedInput";
+import { collectSupabaseRows } from "../utils/pagination";
+import { buildSiteBilling } from "../utils/siteBilling";
 
 const STORAGE_KEY = "hbz_project_billing_draft_v2";
 
@@ -24,8 +26,6 @@ const fmtDate = (value) => {
 };
 const sumRegieHours = (items = []) => (Array.isArray(items) ? items : []).reduce((sum, item) => sum + parseNumber(item?.hours), 0);
 const countRegieMaterials = (items = []) => (Array.isArray(items) ? items : []).filter((item) => String(item?.description || "").trim()).length;
-const getTravel = (row) => Number(row?.travel_minutes ?? row?.travel_min ?? 0) || 0;
-const rowWorkMinutes = (row) => Math.max((Number(row?.end_min ?? row?.to_min ?? 0) || 0) - (Number(row?.start_min ?? row?.from_min ?? 0) || 0) - (Number(row?.break_min || 0) || 0), 0);
 
 async function loadPdfLibs() {
   const [{ jsPDF }, autoTableModule] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
@@ -117,14 +117,15 @@ export default function ProjectBilling() {
     try {
       const [projectResult, entryResult, regieResult, dailyResult] = await Promise.all([
         supabase.from("projects").select("*").order("active", { ascending: false }).order("name", { ascending: true }),
-        supabase.from("v_time_entries_expanded").select("*").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: true }),
+        collectSupabaseRows(() => supabase.from("v_time_entries_expanded").select("*")
+          .gte("work_date", from).lte("work_date", to).order("work_date").order("id")),
         supabase.from("regie_reports").select("id,report_number,project_id,project_name,status,is_archived,report_date,labor_items,material_items,signed_at").order("report_date", { ascending: false }).limit(1000),
         supabase.from("daily_site_reports").select("id,project_id,project_name,status,report_date").gte("report_date", from).lte("report_date", to).order("report_date", { ascending: false }),
       ]);
-      const firstError = projectResult.error || entryResult.error || regieResult.error || dailyResult.error;
+      const firstError = projectResult.error || regieResult.error || dailyResult.error;
       if (firstError) throw firstError;
       setProjects(projectResult.data || []);
-      setEntries(entryResult.data || []);
+      setEntries(entryResult);
       setRegieReports(regieResult.data || []);
       setDailyReports(dailyResult.data || []);
 
@@ -180,7 +181,8 @@ export default function ProjectBilling() {
         workMinutes: 0,
         travelMinutes: 0,
         entries: 0,
-        days: new Set(),
+        days: new Map(),
+        peopleCount: 0,
         regieOpen: 0,
         regieSigned: 0,
         signedRegieReports: [],
@@ -190,16 +192,12 @@ export default function ProjectBilling() {
       });
     }
 
-    for (const entry of entries) {
-      const id = String(entry.project_id || "");
-      if (!id) continue;
+    for (const site of buildSiteBilling(entries).sites) {
+      if (site.id == null) continue;
+      const id = String(site.id);
       if (!byProject.has(id)) {
         byProject.set(id, {
-          project: { id, name: entry.project_name || `Projekt ${id}` },
-          workMinutes: 0,
-          travelMinutes: 0,
-          entries: 0,
-          days: new Set(),
+          project: { id, name: site.name },
           regieOpen: 0,
           regieSigned: 0,
           signedRegieReports: [],
@@ -208,12 +206,13 @@ export default function ProjectBilling() {
           dailyDone: 0,
         });
       }
-      const item = byProject.get(id);
-      const travel = getTravel(entry);
-      item.workMinutes += Math.max(rowWorkMinutes(entry) - travel, 0);
-      item.travelMinutes += travel;
-      item.entries += 1;
-      if (entry.work_date) item.days.add(String(entry.work_date).slice(0, 10));
+      Object.assign(byProject.get(id), {
+        workMinutes: site.work,
+        travelMinutes: site.travel,
+        entries: site.entries,
+        days: site.days,
+        peopleCount: site.people.size,
+      });
     }
 
     for (const report of regieReports) {
@@ -614,7 +613,7 @@ export default function ProjectBilling() {
         ["Abrechnung", `${fmtMoney(row.totalOrderNet)} Auftrag netto · ${fmtMoney(row.remainingNet)} offen`],
         ["Regieberichte", `${row.signedRegieReports.length} unterfertigt · ${row.regieBillableOpen.length} unverrechnet · ${row.regieOpen} offen`],
         ["Bautagesberichte", `${row.dailyDone} abgeschlossen · ${row.dailyDraft} Entwurf`],
-        ["Arbeitszeiten", `${fmtHours(row.workMinutes)} Arbeit · ${fmtHours(row.travelMinutes)} Fahrzeit · ${row.entries} Einträge`],
+        ["Arbeitszeiten", `Personen vor Ort: ${row.peopleCount} · ${fmtHours(row.workMinutes)} Arbeit · ${fmtHours(row.travelMinutes)} Fahrzeit · ${row.entries} Einträge`],
       ],
     });
     y = doc.lastAutoTable.finalY + 18;
@@ -742,6 +741,31 @@ export default function ProjectBilling() {
                 <div><span>Bauleiter / Kontakt</span><b>{selectedRow.project.client_contact || "—"}</b></div>
                 <div><span>Adresse</span><b>{selectedRow.project.address || "—"}</b></div>
               </div>
+
+              <section className="billing-form-card">
+                <div className="billing-section-head"><h3>Baustelleneinsatz</h3></div>
+                <div className="billing-regie-summary">
+                  <div><span>Personen vor Ort</span><b>{selectedRow.peopleCount}</b></div>
+                  <div><span>Arbeitszeit</span><b>{fmtHours(selectedRow.workMinutes)}</b></div>
+                  <div><span>Fahrzeit</span><b>{fmtHours(selectedRow.travelMinutes)}</b></div>
+                </div>
+                {selectedRow.days.size ? (
+                  <details className="billing-site-days">
+                    <summary>Personen und Stunden je Tag</summary>
+                    <div style={{ overflow: "auto", maxHeight: 300 }}>
+                      <table>
+                        <thead><tr><th>Datum</th><th>Personen</th><th>Arbeitszeit</th></tr></thead>
+                        <tbody>
+                          {[...selectedRow.days].map(([date, day]) => (
+                            <tr key={date}><td>{fmtDate(date)}</td><td>{day.people.size}</td><td>{fmtHours(day.work)}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <small>Jede Person zählt pro Tag und im gesamten Zeitraum jeweils einmal. Grundlage sind gebuchte Arbeitszeiten ohne Fahrzeit.</small>
+                  </details>
+                ) : <p className="billing-empty">Keine Arbeitszeit im gewählten Zeitraum gebucht.</p>}
+              </section>
 
               <section className="billing-progress-card">
                 <div className="billing-progress-top">
@@ -952,6 +976,10 @@ export default function ProjectBilling() {
       ) : null}
 
       <style>{`
+        .billing-site-days summary { cursor:pointer; font-weight:700; color:#7F5427; }
+        .billing-site-days table { width:100%; border-collapse:collapse; font-size:13px; margin:8px 0; }
+        .billing-site-days :is(th,td) { text-align:right; padding:6px; border-bottom:1px solid #CA9D7E; }
+        .billing-site-days :is(th,td):first-child { text-align:left; }
         .billing-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;padding:30px 22px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#684027,#b88555);box-shadow:0 18px 42px rgba(71,45,26,.14);overflow:hidden;position:relative}.billing-hero:after{content:"";position:absolute;right:-40px;top:-60px;width:230px;height:230px;border-radius:50%;background:rgba(255,255,255,.12)}.billing-hero h1{margin:2px 0 6px;font-size:34px;letter-spacing:-.04em}.billing-hero p{margin:0;color:rgba(255,255,255,.84)}.billing-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.billing-summary-card{padding:16px;border:1px solid var(--hbz-border);border-radius:18px;background:rgba(255,252,247,.92);box-shadow:var(--hbz-shadow-sm)}.billing-summary-card span,.billing-summary-card small{display:block;color:#776252}.billing-summary-card strong{display:block;margin:5px 0;font-size:25px;color:#352419}.billing-archive-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.billing-archive-tab{border:1px solid rgba(123,74,45,.2);border-radius:999px;background:#fffaf4;color:#5a3a23;padding:8px 12px;font-weight:900;cursor:pointer}.billing-archive-tab.active{background:#7b4a2d;color:#fff;box-shadow:0 8px 18px rgba(71,45,26,.14)}.billing-archive-tab span{display:inline-flex;margin-left:6px;min-width:24px;justify-content:center;border-radius:999px;background:rgba(255,255,255,.24);padding:2px 7px}.billing-filter-grid{display:grid;grid-template-columns:150px 150px 190px 190px minmax(220px,1fr);gap:12px}.billing-filter-grid label,.billing-check-panel label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:850;color:#5a3a23}.billing-doc-search{display:grid;gap:7px;margin-top:12px;padding:10px;border:1px dashed rgba(123,74,45,.22);border-radius:14px;background:#fffaf4}.billing-doc-search button{display:grid;gap:2px;border:1px solid rgba(142,103,70,.16);border-radius:10px;background:#fff;padding:9px;text-align:left;cursor:pointer}.billing-doc-search span{font-size:12px;color:#776252}.billing-workspace{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;gap:14px;align-items:start}.billing-project-list,.billing-check-panel{position:sticky;top:98px}.billing-section-head,.billing-file-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}.billing-section-head h2,.billing-section-head h3,.billing-file-head h2{margin:0;color:#372519}.billing-file-head p{margin:4px 0 0;color:#776252}.billing-project-items{display:grid;gap:8px;max-height:710px;overflow:auto;padding-right:3px}.billing-project-item{border:1px solid rgba(142,103,70,.18);border-radius:14px;background:#fffaf4;padding:10px;text-align:left;display:grid;gap:4px;cursor:pointer}.billing-project-item.active,.billing-project-item:hover{border-color:#7b4a2d;background:#fff2df}.billing-project-item b,.billing-project-item small,.billing-project-item em{display:block}.billing-project-item em{font-style:normal;font-weight:900;color:#4d3120}.billing-archive-hint{margin:0 0 10px;color:#776252;font-size:12px;line-height:1.4}.billing-empty-box{padding:12px;border:1px dashed rgba(123,74,45,.25);border-radius:14px;background:#fffaf4;color:#776252;font-size:13px}.billing-status{display:inline-flex;width:max-content;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:900}.billing-status.missing{background:#fff0df;color:#98520b}.billing-status.open{background:#eef5ff;color:#295a8f}.billing-status.ready{background:#eaf7ec;color:#2f6e3d}.billing-status.partial{background:#fff5d8;color:#7d5700}.billing-status.done{background:#e7f6eb;color:#246a36}.billing-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}.billing-workflow{width:auto;min-width:190px}.billing-project-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}.billing-project-meta div,.billing-money-box div{padding:10px;border:1px solid rgba(142,103,70,.18);border-radius:13px;background:#fff8ef}.billing-project-meta span,.billing-project-meta b,.billing-money-box span,.billing-money-box b{display:block}.billing-project-meta span,.billing-money-box span{font-size:11px;color:#7a6656}.billing-project-meta b{font-size:13px}.billing-progress-card,.billing-form-card,.billing-side-box{border:1px solid rgba(142,103,70,.16);border-radius:16px;background:rgba(255,250,244,.86);padding:14px;margin-bottom:12px}.billing-progress-top,.billing-progress-legend{display:flex;justify-content:space-between;gap:12px}.billing-progress-top span,.billing-progress-legend{color:#7a6656;font-size:12px}.billing-progress-top strong{display:block;font-size:24px}.billing-progress-track{height:13px;margin:12px 0;border-radius:999px;background:#ead8c2;overflow:hidden}.billing-progress-track span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7b4a2d,#c89154)}.billing-editor-grid{display:grid;grid-template-columns:1fr 120px;gap:10px}.billing-deduction-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}.billing-form-card label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:850;color:#5a3a23}.billing-check{margin:12px 0;flex-direction:row!important;align-items:center!important}.billing-check input{width:17px;height:17px;accent-color:#7b4a2d}.billing-money-box{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.billing-money-box.deductions{grid-template-columns:repeat(3,minmax(0,1fr))}.billing-money-box b{font-size:16px}.billing-legal-note{margin-top:10px;padding:10px;border-radius:13px;background:#eef6ff;color:#245278;font-size:12px;font-weight:800}.billing-legal-note.neutral{background:#fff4df;color:#6f4b1f}.billing-lines{display:grid;gap:8px}.billing-line{display:grid;grid-template-columns:minmax(160px,1fr) 110px 120px auto;gap:7px;align-items:center}.billing-line.invoice{grid-template-columns:105px 120px minmax(130px,1fr) minmax(145px,1fr) 100px 105px 120px auto}.billing-line.client-deduction{grid-template-columns:120px minmax(150px,1fr) 110px 120px minmax(140px,1fr) auto}.billing-regie-count{display:inline-flex;align-items:center;border-radius:999px;background:#fff2df;color:#7b4a2d;padding:6px 10px;font-size:12px;font-weight:900}.billing-regie-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}.billing-regie-summary div{padding:10px;border:1px solid rgba(142,103,70,.18);border-radius:13px;background:#fff8ef}.billing-regie-summary span,.billing-regie-summary b{display:block}.billing-regie-summary span{font-size:11px;color:#7a6656}.billing-regie-summary b{font-size:16px}.billing-regie-list{display:grid;gap:8px}.billing-regie-row{display:grid;grid-template-columns:minmax(180px,1fr) auto auto;gap:10px;align-items:center;padding:10px;border:1px solid rgba(142,103,70,.16);border-radius:14px;background:#fffaf4}.billing-regie-row.billed{background:#f3faf4}.billing-regie-row b,.billing-regie-row small{display:block}.billing-regie-row small{margin-top:3px;color:#776252}.billing-regie-state{border-radius:999px;padding:5px 9px;font-size:11px;font-weight:900}.billing-regie-state.open{background:#fff0df;color:#98520b}.billing-regie-state.billed{background:#e7f6eb;color:#246a36}.billing-empty{margin:0;color:#7c6b5d;font-size:13px}.billing-score{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#fff2df;color:#7b4a2d}.billing-checklist{display:grid;gap:7px;margin-bottom:12px}.billing-check-row{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:center;padding:9px;border-radius:12px;background:#fffaf4}.billing-check-row span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-weight:900}.billing-check-row.ok span{background:#e7f6eb;color:#246a36}.billing-check-row.warn span{background:#fff0df;color:#98520b}.billing-side-box p{margin:7px 0;color:#5d4d41}.billing-pdf-modal{position:fixed;inset:0;z-index:2000;background:rgba(26,20,16,.72);padding:14px;display:flex;flex-direction:column;gap:10px}.billing-pdf-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#fffaf4}.billing-pdf-head div{display:flex;gap:8px;flex-wrap:wrap}.billing-pdf-modal iframe{flex:1;width:100%;border:0;border-radius:12px;background:#fff}@media(max-width:1180px){.billing-workspace{grid-template-columns:240px minmax(0,1fr)}.billing-check-panel{position:static;grid-column:1 / -1}.billing-summary-grid,.billing-project-meta,.billing-money-box,.billing-money-box.deductions{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:900px){.billing-workspace,.billing-filter-grid{grid-template-columns:1fr}.billing-project-list{position:static}.billing-project-items{max-height:none}.billing-file-head{flex-direction:column}.billing-head-actions{justify-content:stretch}.billing-head-actions .hbz-btn,.billing-head-actions .hbz-input{width:100%;min-height:42px}.billing-line,.billing-line.invoice,.billing-line.client-deduction,.billing-editor-grid,.billing-deduction-grid,.billing-regie-row{grid-template-columns:1fr}}@media(max-width:680px){.billing-page{padding-left:10px;padding-right:10px}.billing-hero{align-items:stretch;flex-direction:column;padding:22px 16px}.billing-hero h1{font-size:28px}.billing-summary-grid,.billing-project-meta,.billing-money-box,.billing-money-box.deductions,.billing-regie-summary{grid-template-columns:1fr}.billing-form-card,.billing-progress-card,.billing-side-box{padding:12px}.billing-pdf-modal{padding:8px}.billing-pdf-head{align-items:stretch;flex-direction:column}}
               .billing-section-head.invoices{flex-wrap:wrap;align-items:center}.billing-section-head.invoices h3{flex:1 1 100%;min-width:0}
         .billing-workspace > *{min-width:0}

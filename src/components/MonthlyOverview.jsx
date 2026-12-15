@@ -43,6 +43,7 @@ import {
 import { filterVisibleEmployeesForRole, isTestEmployee } from "../utils/employeeVisibility";
 import { calculateZaBalanceDelta, calculateZaBalanceForEmployee, isOfficialZaStartAdjustment } from "../utils/overtime";
 import { collectSupabaseRows } from "../utils/pagination";
+import { buildSiteBilling } from "../utils/siteBilling";
 import { addPdfWatermarks } from "../utils/pdfBranding";
 import InternWeeklyReport from "./InternWeeklyReport";
 import { countsAsDietDay, isReconstructedTimeEntry, buildReconstructionWarnings } from "../utils/reconstructedTime";
@@ -1189,7 +1190,7 @@ export default function MonthlyOverview() {
 
   async function getMissingEntriesForRange(range, employeesOverride = null) {
     const activeEmployees = (employeesOverride || employees)
-      .filter(e => hasEmploymentInRange(e, range.from, range.to))
+      .filter(e => isPayrollExportEmployee(e, range))
       .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || ""));
 
     if (!activeEmployees.length) {
@@ -1363,6 +1364,7 @@ export default function MonthlyOverview() {
   async function buildPayrollCheck(range, selectedEmployeeIds = []) {
     const selectedSet = new Set((selectedEmployeeIds || []).map((id) => String(id)));
     const employeesForCheck = employees
+      .filter(e => e?.include_in_payroll_export !== false)
       .filter(e => selectedSet.size > 0 || hasEmploymentInRange(e, range.from, range.to) || payrollRecordedIds.includes(String(e.id)))
       .filter((emp) => selectedSet.size === 0 || selectedSet.has(String(emp.id)))
       .sort((a, b) => (a.name || a.code || "").localeCompare(b.name || b.code || ""));
@@ -1464,14 +1466,13 @@ export default function MonthlyOverview() {
     try {
       const since = new Date();
       since.setDate(since.getDate() - 45);
-      let q = supabase
+      const q = supabase
         .from("time_entry_audit_log")
         .select("*")
         .gte("changed_at", since.toISOString())
         .order("changed_at", { ascending: false })
         .limit(250);
-      if (employeeIds.length) q = q.in("employee_id", employeeIds);
-      const { data, error } = await q;
+      const { data, error } = employeeIds.length ? await q.in("employee_id", employeeIds) : { data: [] };
       if (!error) auditRows = data || [];
     } catch (err) {
       console.warn("Audit-Log für Lohncheck konnte nicht geladen werden:", err);
@@ -1596,7 +1597,7 @@ export default function MonthlyOverview() {
           .lte("from_date", payrollCheckRange.to)
           .gte("to_date", payrollCheckRange.from);
         if (error) throw error;
-        pendingRequests = data || [];
+        pendingRequests = (data || []).filter(r => employeeIds.some(id => String(id) === String(r.employee_id)));
       } catch (requestError) {
         console.warn("[MonthlyOverview] offene Freigaben konnten nicht geladen werden:", requestError?.message || requestError);
         throw new Error("Offene Freigaben konnten nicht geprüft werden. Bitte erneut laden.");
@@ -1653,7 +1654,7 @@ export default function MonthlyOverview() {
           .lte("from_date", payrollCheckRange.to)
           .gte("to_date", payrollCheckRange.from);
         if (error) throw error;
-        pendingRequests = data || [];
+        pendingRequests = (data || []).filter(r => employeeIds.some(id => String(id) === String(r.employee_id)));
       } catch (requestError) {
         console.warn("[MonthlyOverview] offene Freigaben vor Monatsabschluss konnten nicht geladen werden:", requestError?.message || requestError);
         throw new Error("Freigaben konnten nicht geprüft werden. Der Monat bleibt offen.");
@@ -1922,6 +1923,7 @@ export default function MonthlyOverview() {
       const openRequestResult = await supabase
         .from("time_off_requests")
         .select("id,entry_type,from_date,to_date,status")
+        .in("employee_id", employeeIds)
         .eq("status", "pending")
         .lte("from_date", targetRange.to)
         .gte("to_date", targetRange.from);
@@ -2626,43 +2628,24 @@ export default function MonthlyOverview() {
         return;
       }
 
-      const rowsForExport = grouped.filter((r) => !isAbsenceRow(r));
+      const { rows: rowsForExport, sites, people } = buildSiteBilling(rows);
       if (!rowsForExport.length) {
         alert("Keine Arbeitsdaten für die Abrechnung vorhanden.");
         return;
       }
 
-      const perProject = new Map();
-      rowsForExport.forEach((r) => {
-        const key = String(r.project_id || r.project_name || "ohne");
-        const name = String(r.project_name || "Ohne Projekt");
-        const project = projects.find((item) => String(item.id) === String(r.project_id));
-        const current =
-          perProject.get(key) || {
-            name,
-            costCenter: project?.cost_center || "",
-            externalCostCenter: project?.external_cost_center || "",
-            address: project?.address || "",
-            clientName: project?.client_name || "",
-            clientContact: project?.client_contact || "",
-            work: 0,
-            travel: 0,
-            billable: 0,
-            days: new Set(),
-          };
-
-        const workMinutes = getPureWorkMinutes(r);
-        const travelMinutes = r._travel || 0;
-        current.work += workMinutes;
-        current.travel += travelMinutes;
-        current.billable += includeTravelInBillableHours ? workMinutes + travelMinutes : workMinutes;
-        if (r.work_date) current.days.add(r.work_date);
-
-        perProject.set(key, current);
+      const projectValues = sites.map((site) => {
+        const project = projects.find((item) => String(item.id) === String(site.id));
+        return {
+          ...site,
+          costCenter: project?.cost_center || "",
+          externalCostCenter: project?.external_cost_center || "",
+          address: project?.address || "",
+          clientName: project?.client_name || "",
+          clientContact: project?.client_contact || "",
+          billable: site.work + (includeTravelInBillableHours ? site.travel : 0),
+        };
       });
-
-      const projectValues = Array.from(perProject.values())
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
       const projectInfoFields = [
         { key: "costCenter", label: "Kostenstelle" },
         { key: "externalCostCenter", label: "Externe Kostenstelle" },
@@ -2676,6 +2659,7 @@ export default function MonthlyOverview() {
         `${h2(p.travel).toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h`,
         `${h2(p.billable).toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h`,
         String(p.days.size),
+        String(p.people.size),
       ]);
 
       const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
@@ -2691,7 +2675,7 @@ export default function MonthlyOverview() {
         return y && m && d ? `${d}.${m}.${y}` : "-";
       };
       const selectedProjectName = projects.find((project) => String(project.id) === String(selectedProjectId))?.name || "Alle Projekte";
-      const employeeCount = new Set(rowsForExport.map((row) => String(row.employee_id || row.employee_name || "")).filter(Boolean)).size;
+      const employeeCount = people.size;
       const totalWorkMinutes = rowsForExport.reduce((sum, row) => sum + getPureWorkMinutes(row), 0);
       const totalTravelMinutes = rowsForExport.reduce((sum, row) => sum + (row._travel || 0), 0);
       const totalBillableMinutes = includeTravelInBillableHours ? totalWorkMinutes + totalTravelMinutes : totalWorkMinutes;
@@ -2707,7 +2691,7 @@ export default function MonthlyOverview() {
       doc.text(`Erstellt am ${new Date().toLocaleDateString("de-AT")}`, pageWidth - 40, 49, { align: "right" });
 
       doc.setTextColor(...darkBrown); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("AUSWERTUNG", 40, 101);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.text(`${selectedProjectName}  |  ${employeeCount} Mitarbeiter im Export`, 40, 119);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.text(selectedProjectName, 40, 119);
       doc.setFontSize(9);
       doc.setTextColor(...gray);
       doc.text(doc.splitTextToSize(billingVariantText, pageWidth - 80), 40, 133);
@@ -2716,7 +2700,7 @@ export default function MonthlyOverview() {
         ["Arbeitszeit", formatHours(h2(totalWorkMinutes))],
         ["Fahrzeit", formatHours(h2(totalTravelMinutes))],
         ["Abrechenbare Stunden", formatHours(h2(totalBillableMinutes))],
-        ["Mitarbeiter", String(employeeCount)],
+        ["Personen vor Ort", String(employeeCount)],
       ];
       const cardGap = 10; const cardWidth = (pageWidth - 80 - cardGap * 3) / 4;
       cards.forEach(([label, value], index) => {
@@ -2729,13 +2713,13 @@ export default function MonthlyOverview() {
       doc.setTextColor(...darkBrown); doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text("Projektübersicht", 40, 225);
 
       autoTable(doc, {
-        head: [["Projekt", "Arbeitszeit", "Fahrzeit", "Abrechenbare Stunden", "Arbeitstage"]],
+        head: [["Projekt", "Arbeitszeit", "Fahrzeit", "Abrechenbare Stunden", "Arbeitstage", "Personen"]],
         body: projectBody,
         startY: 235,
         styles: { fontSize: 9, cellPadding: 6, overflow: "linebreak", textColor: darkBrown, lineColor: [231, 224, 218], lineWidth: 0.35 },
         headStyles: { fillColor: brown, textColor: 255, fontStyle: "bold" },
         alternateRowStyles: { fillColor: warm },
-        columnStyles: { 0: { cellWidth: 290 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right", fontStyle: "bold" }, 4: { halign: "right" } },
+        columnStyles: { 0: { cellWidth: 235 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right", fontStyle: "bold" }, 4: { halign: "right" }, 5: { halign: "right" } },
         margin: { left: 40, right: 40 },
       });
 
@@ -2817,11 +2801,11 @@ export default function MonthlyOverview() {
         return;
       }
 
-      const rowsForExport = grouped.filter((r) => !isAbsenceRow(r));
+      const { rows: rowsForExport, sites } = buildSiteBilling(rows);
       const totalTravelMinutes = rowsForExport.reduce((sum, r) => sum + (r._travel || 0), 0);
       const totalAllMinutes = rowsForExport.reduce((sum, r) => sum + (r._mins || 0), 0);
       const totalWorkMinutes = Math.max(totalAllMinutes - totalTravelMinutes, 0);
-      const totalPrivatePkwKm = rowsForExport.reduce((sum, r) => sum + parsePrivatePkwKm(r.private_pkw_km), 0);
+      const totalPrivatePkwKm = sites.reduce((sum, site) => sum + site.km, 0);
 
       const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
       doc.setFontSize(16);
@@ -2843,29 +2827,18 @@ export default function MonthlyOverview() {
         margin: { left: 40, right: 40 },
       });
 
-      const perProject = {};
-      rowsForExport.forEach((r) => {
-        const key = r.project_name || "Ohne Projekt";
-        if (!perProject[key]) perProject[key] = { work: 0, travel: 0, privatePkwKm: 0, total: 0 };
-        perProject[key].travel += r._travel || 0;
-        perProject[key].privatePkwKm += parsePrivatePkwKm(r.private_pkw_km);
-        perProject[key].total += r._mins || 0;
-        perProject[key].work += getPureWorkMinutes(r);
-      });
-
-      const projectBody = Object.entries(perProject)
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([project, vals]) => [
-          project,
-          h2(vals.work).toFixed(2),
-          h2(vals.travel).toFixed(2),
-          vals.privatePkwKm.toLocaleString("de-AT"),
-          h2(vals.total).toFixed(2),
-        ]);
+      const projectBody = sites.map((site) => [
+        site.name,
+        String(site.people.size),
+        h2(site.work).toFixed(2),
+        h2(site.travel).toFixed(2),
+        site.km.toLocaleString("de-AT", { maximumFractionDigits: 1 }),
+        h2(site.work + site.travel).toFixed(2),
+      ]);
 
       if (projectBody.length) {
         autoTable(doc, {
-          head: [["Projekt", "Arbeitszeit", "Fahrzeit", "Privat-PKW km", "Gesamt"]],
+          head: [["Projekt", "Personen", "Arbeitszeit", "Fahrzeit", "Privat-PKW km", "Gesamt"]],
           body: projectBody,
           startY: (doc.lastAutoTable?.finalY || 100) + 18,
           styles: { fontSize: 10, cellPadding: 4, overflow: "linebreak" },

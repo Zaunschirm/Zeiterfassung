@@ -403,7 +403,7 @@ export default function EmployeeCreate() {
               />
               <span>
                 <strong>In Lohnverrechnung berücksichtigen</strong>
-                <small>Für Praktikanten deaktivieren. Die Person bleibt sonst überall normal in der App verfügbar.</small>
+                <small>Für Leiharbeiter und Praktikanten ausschalten. Ihre Stunden zählen weiterhin für die Projektabrechnung.</small>
               </span>
             </label>
           </div>
