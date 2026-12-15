@@ -175,6 +175,7 @@ export default async function handler(req, res) {
   if (!session) {
     return json(req, res, 401, { ok: false, error: "Bitte neu einloggen." });
   }
+  if (session.permissions?.readOnly === true) return json(req, res, 403, { ok: false, error: "Nur Lesezugriff. Nachrichten senden ist gesperrt." });
 
   if (!configureWebPush()) {
     return json(req, res, 500, { ok: false, error: "Web-Push ist am Server noch nicht vollständig konfiguriert." });

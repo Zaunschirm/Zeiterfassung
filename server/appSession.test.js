@@ -12,6 +12,16 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe('Code/PIN server login', () => {
+  it('allows a read-only employee to log in and returns current restrictions', async () => {
+    const readonly = { ...actor, permissions: { readOnly: true, writeOwnTime: false }, employment_periods: [{ from: '2026-06-01', to: '2026-12-11' }] };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply([readonly]))
+      .mockResolvedValueOnce(reply({ user: { app_metadata: { application: 'hbz-time', employee_id: '99' } }, access_token: 'access', refresh_token: 'refresh' })));
+    const res = response();
+    await handler({ method: 'POST', headers: {}, body: { code: 'TEST', pin: '1234' } }, res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.user.permissions.readOnly).toBe(true);
+    expect(res.body.user.employment_periods[0].to).toBe('2026-12-11');
+  });
   it('rejects a wrong PIN before issuing a data session', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply([actor]));
     vi.stubGlobal('fetch', fetch);

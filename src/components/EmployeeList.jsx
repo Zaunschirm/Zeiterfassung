@@ -14,6 +14,7 @@ import EmploymentPeriodsEditor from "./EmploymentPeriodsEditor";
 import { getUserPermissions } from "../lib/permissions";
 
 const PERMISSION_OPTIONS = [
+  { key: "readOnly", label: "Nur Lesezugriff – alle Änderungen sperren" },
   { key: "writeOwnTime", label: "Eigene Stunden schreiben" },
   { key: "writeAllTime", label: "Für alle MA Stunden schreiben" },
   { key: "editOwnTime", label: "Eigene Stunden bearbeiten" },
@@ -63,6 +64,7 @@ function normalizePermissions(value, role) {
 }
 
 function permissionSummary(permissions) {
+  if (permissions?.readOnly) return "Nur Lesezugriff";
   const active = PERMISSION_OPTIONS.filter((p) => !!permissions?.[p.key]).map((p) => p.label);
   if (!active.length) return "Keine Sonderrechte";
   if (active.length <= 2) return active.join(", ");
@@ -1005,6 +1007,7 @@ export default function EmployeeList() {
                     <input
                       type="checkbox"
                       checked={!!permissions[item.key]}
+                      disabled={permissions.readOnly === true && /^(write|edit|delete|manage)/.test(item.key)}
                       onChange={(e) => setPermission(item.key, e.target.checked)}
                     />
                     <span>{item.label}</span>

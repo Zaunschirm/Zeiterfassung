@@ -21,7 +21,7 @@ import AppUpdateNotice from "./components/AppUpdateNotice.jsx";
 
 import { getSession, setSession, clearSession } from "./lib/session";
 import { APP_VERSION } from "./version";
-import { hasPermission } from "./lib/permissions";
+import { hasPermission, isReadOnlyUser, READ_ONLY_PATHS } from "./lib/permissions";
 import { supabase, ensureDataSession } from "./lib/supabase";
 import "./styles.css";
 
@@ -80,6 +80,7 @@ export default function App() {
   const canViewYearOverview = hasPermission(currentUser, "viewYearOverview");
   const canManageProjects = hasPermission(currentUser, "manageProjects");
   const canManageEmployees = hasPermission(currentUser, "manageEmployees");
+  const readOnly = isReadOnlyUser(currentUser);
   const isAdmin = String(role || currentUser?.role || "").toLowerCase() === "admin";
   useEffect(() => {
     let current = true;
@@ -143,6 +144,9 @@ export default function App() {
         }
 
         if (!mounted) return;
+        // Child pages also read the saved session. Refresh revoked permissions
+        // there before mounting them, preserving the user's login persistence.
+        setSession({ ...stored, user: nextUser }, localStorage.getItem("hbz_session_v1") !== null);
         setCurrentUser(nextUser);
         setRole(nextUser?.role || "mitarbeiter");
         setLoggedIn(true);
@@ -402,6 +406,7 @@ export default function App() {
             />
 
             <div className="app-page">
+              {readOnly && <div className="hbz-card" role="status" style={{ marginBottom: 16 }}>Nur Lesezugriff: Du kannst deine Stunden und die freigegebenen Übersichten ansehen. Eintragen, Ändern und Löschen ist gesperrt.</div>}
               {appNotifications.length > 0 && (
                 <section className="app-message-notice" aria-label="Neue Mitarbeiter-Nachricht">
                   <div>
@@ -490,7 +495,7 @@ export default function App() {
                   </button>
                 </section>
               )}
-              <Routes>
+              {readOnly && !READ_ONLY_PATHS.includes(location.pathname) ? <Navigate to="/zeiterfassung" replace /> : <Routes>
                 <Route path="/dashboard" element={isAdmin ? <AdminDashboard currentUser={currentUser} /> : <Navigate to="/zeiterfassung" replace />} />
                 <Route path="/zeiterfassung" element={<DaySlider />} />
                 <Route path="/projekte" element={canManageProjects ? <ProjectAdmin /> : <Navigate to="/zeiterfassung" replace />} />
@@ -509,7 +514,7 @@ export default function App() {
                 <Route path="/mitarbeiter" element={canManageEmployees ? <EmployeeList /> : <Navigate to="/zeiterfassung" replace />} />
                 <Route path="/" element={<Navigate to={isAdmin ? "/dashboard" : "/zeiterfassung"} replace />} />
                 <Route path="*" element={<Navigate to="/zeiterfassung" replace />} />
-              </Routes>
+              </Routes>}
             </div>
           </div>
 

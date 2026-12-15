@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
 import WebsiteEditLink from "./WebsiteEditLink.jsx";
 import EmployeeAppLink from "./EmployeeAppLink.jsx";
+import { isReadOnlyUser, READ_ONLY_PATHS } from "../lib/permissions";
 
 export default function NavBar({ onLogout, currentUser, role, canUseVehicleInventory = false }) {
+  const readOnly = isReadOnlyUser(currentUser);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(null);
   const [gateBusy, setGateBusy] = useState(false);
@@ -50,19 +52,19 @@ export default function NavBar({ onLogout, currentUser, role, canUseVehicleInven
     { to: "/lagerverwaltung", label: "Lagerverwaltung" },
     ...(canUseVehicleInventory ? [{ to: "/bus-inventar", label: "Bus-Inventar" }] : []),
     ...(isAdmin ? [{ to: "/abrechnung", label: "Abrechnung" }] : []),
-  ];
+  ].filter(link => !readOnly || READ_ONLY_PATHS.includes(link.to));
 
   const moreLinks = [
     { to: "/urlaub", label: "Abwesenheiten" },
     { to: "/monatsuebersicht", label: "Monatsübersicht" },
     { to: "/projektfotos", label: "Projektfotos" },
-  ];
+  ].filter(link => !readOnly || READ_ONLY_PATHS.includes(link.to));
 
   const adminLinks = [
     ...(canSeeAdmin ? [{ to: "/projekte", label: "Projekte" }] : []),
     ...(canSeeAdmin ? [{ to: "/mitarbeiter", label: "Mitarbeiter" }] : []),
     ...(isAdmin ? [{ to: "/jahresuebersicht", label: "Jahresübersicht" }] : []),
-  ];
+  ].filter(link => !readOnly || READ_ONLY_PATHS.includes(link.to));
 
   useEffect(() => {
     const closeOnOutsideClick = (event) => {
@@ -244,7 +246,7 @@ export default function NavBar({ onLogout, currentUser, role, canUseVehicleInven
   );
 
   async function triggerSlidingGate() {
-    if (gateBusy) return;
+    if (gateBusy || readOnly) return;
     setGateMessage("");
     setGatePinError("");
 
@@ -287,7 +289,7 @@ export default function NavBar({ onLogout, currentUser, role, canUseVehicleInven
 
   async function triggerSlidingGateCloud(event) {
     event?.preventDefault?.();
-    if (gateBusy) return;
+    if (gateBusy || readOnly) return;
 
     const pin = gatePin.trim();
     if (!isGateManager && !pin) {
@@ -382,7 +384,7 @@ export default function NavBar({ onLogout, currentUser, role, canUseVehicleInven
     }
   }
 
-  const renderGateButton = () => (
+  const renderGateButton = () => readOnly ? null : (
     <button
       type="button"
       className="hbz-btn app-gate-top-button"
