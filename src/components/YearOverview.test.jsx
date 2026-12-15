@@ -9,6 +9,16 @@ const summarize = (rows) => buildPayrollMonthlySummary(
 )[0];
 
 describe("payroll ZA accounting", () => {
+  it("keeps excluded workers out of payroll for mixed and empty selections", () => {
+    const agency = { id: 2, name: "Leiharbeiter", include_in_payroll_export: false };
+    const rows = [employee, agency].map(e => ({
+      employee_id: e.id, employee_name: e.name, work_date: "2026-02-09", start_min: 420, end_min: 540,
+    }));
+    const summary = selected => buildPayrollMonthlySummary(rows, ["2026-02"], selected);
+    expect(summary([employee, agency]).map(item => item.employee)).toEqual(["Test"]);
+    expect(summary([agency])).toEqual([]);
+    expect(summary([])).toEqual([]);
+  });
   it("includes sourced paid vacation without inventing dates or counting it twice", () => {
     const employee = { id: 25, name: "Test", work_time_model: "verwaltung", payroll_monthly_absences: [{ month: "2026-08", vacation_hours: 70 }] };
     const work = { employee_id: 25, work_date: "2026-08-03", work_minutes: 56 * 60, note: "[Rechnerischer Nachtrag]" };

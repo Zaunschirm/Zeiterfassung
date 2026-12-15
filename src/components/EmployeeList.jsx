@@ -835,7 +835,7 @@ export default function EmployeeList() {
               />
               <span>
                 <strong>In Lohnverrechnung berücksichtigen</strong>
-                <small>{isTestEmployee ? "Testpersonen werden nicht in der Lohnverrechnung geführt." : "Für Praktikanten deaktivieren. Sonst bleibt die Person überall normal verfügbar."}</small>
+                <small>{isTestEmployee ? "Testpersonen werden nicht in der Lohnverrechnung geführt." : "Für Leiharbeiter und Praktikanten ausschalten. Ihre Stunden zählen weiterhin für die Projektabrechnung."}</small>
               </span>
             </label>
           </div>
