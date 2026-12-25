@@ -22,6 +22,11 @@
       "dest": "/wichtel/icon.svg"
     },
     {
+      "src": "/app-version.json",
+      "dest": "/app-version.json",
+      "headers": { "Cache-Control": "no-store" }
+    },
+    {
       "src": "/sw.js",
       "dest": "/sw.js"
     },
