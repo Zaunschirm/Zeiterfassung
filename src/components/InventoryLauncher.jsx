@@ -1,4 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
+import warehousePreview from "./WarehousePreview.html?raw";
+
+export function canSeeWarehousePreview(user, role) {
+  return Boolean(user?.id != null && user?.disabled !== true && user?.permissions?.readOnly !== true &&
+    normalizeRole(role || user?.role) === "admin" && normalizeRole(user?.role) === "admin" &&
+    String(user?.name || "").trim().toLowerCase() === "stefan zaunschirm");
+}
 
 function normalizeRole(role) {
   return String(role || "mitarbeiter").trim().toLowerCase();
@@ -6,6 +13,9 @@ function normalizeRole(role) {
 
 export default function InventoryLauncher({ currentUser = null, role = "mitarbeiter" }) {
   const resolvedRole = normalizeRole(role || currentUser?.role);
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const canPreview = canSeeWarehousePreview(currentUser, role);
+  const showPreview = canPreview && previewOpen;
   const inventoryUrl = `/lagerverwaltung/index.html?role=${encodeURIComponent(resolvedRole)}`;
 
   return (
@@ -16,12 +26,18 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
           <h1>Lagerverwaltung</h1>
           <p>Materialien, Befestigungsmittel, QR-/Barcode und Buchungen als eigener Bereich.</p>
         </div>
-        <a className="hbz-btn hbz-btn-primary" href={inventoryUrl} target="_blank" rel="noreferrer">
-          Separat öffnen
-        </a>
+        <div className="inventory-launcher-actions">
+          {canPreview && <button type="button" className="hbz-btn hbz-btn-primary" onClick={() => setPreviewOpen(open => !open)}>{showPreview ? "Zur bisherigen Lagerverwaltung" : "Neue Lagerverwaltung testen"}</button>}
+          {!showPreview && <a className="hbz-btn" href={inventoryUrl} target="_blank" rel="noreferrer">Separat öffnen</a>}
+        </div>
       </header>
+      {showPreview && <aside className="hbz-card inventory-preview-notice" role="status">
+        <strong>Vorschau · ausschließlich fiktive Testdaten</strong>
+        <span>Keine echten Buchungen. Beim Verlassen wird der Test zurückgesetzt. Die bisherige Lagerverwaltung bleibt unverändert.</span>
+        <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
+      </aside>}
       <section className="inventory-launcher-frame hbz-card">
-        <iframe title="Lagerverwaltung" src={inventoryUrl} />
+        {showPreview ? <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads" srcDoc={warehousePreview} /> : <iframe key="legacy" title="Lagerverwaltung" src={inventoryUrl} />}
       </section>
       <style>{`
         .inventory-launcher-head {
@@ -30,6 +46,10 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
           justify-content: space-between;
           gap: 16px;
         }
+        .inventory-launcher-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+        .inventory-preview-notice {display:grid;gap:5px;padding:12px 16px;border:1px solid #d5b78d;background:#fff7e9; margin-bottom:12px;}
+        .inventory-preview-notice span {color:#6f6259;font-size:0.9rem;}
+        .inventory-preview-notice a {font-size:0.9rem;}
         .inventory-launcher-head h1 {
           margin: 3px 0;
         }

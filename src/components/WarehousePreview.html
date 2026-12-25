@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="de-AT"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Tablet-Testansicht zur Lagerentnahme – nur Beispieldaten"><title>Holzbau Zaunschirm | Lagerverwaltung Test</title>
+<style>
+:root{--bg:#f3eadf;--surface:#fffaf4;--brown:#7b4a2d;--dark:#4c2d1d;--muted:#806b59;--text:#2f241b;--border:#e1d3c3;--green:#286342;--red:#a63828;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px}
+*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--bg)}button,input,select{font:inherit}button{cursor:pointer;min-height:48px;border-radius:12px;border:1px solid var(--border);background:white;color:var(--dark);font-weight:700;padding:10px 15px;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c89154;outline-offset:2px}button.primary{background:var(--brown);color:white;border-color:var(--brown)}button[disabled]{opacity:.45;cursor:not-allowed}header{background:#fffaf4;border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand strong{font-size:1.04rem;display:block}.brand small{color:var(--muted);font-size:.84rem}.badge{background:#f1dbb9;border:1px solid #d5b17b;border-radius:8px;font-size:.78rem;font-weight:800;letter-spacing:.04em;padding:8px 10px;color:#604023}.role{display:flex;align-items:center;gap:8px;font-size:.85rem;flex-wrap:wrap}.role select{width:auto;min-height:42px}
+main{max-width:1180px;margin:auto;padding:20px}.hero{display:flex;justify-content:space-between;gap:15px;align-items:center;margin-bottom:15px}h1{font-size:1.65rem;line-height:1.15;margin:0 0 4px}p{margin:0;color:var(--muted);line-height:1.4}.flag{background:#ffefd6;padding:10px 12px;border-radius:12px;font-size:.88rem;margin-bottom:20px;border:1px solid #ead2aa}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.action{font-size:1.08rem;padding:16px;min-height:68px;display:flex;gap:12px;align-items:center;justify-content:center}.ico{font-size:1.25rem}.tabs{display:flex;gap:8px;overflow:auto;border-bottom:1px solid var(--border);padding:0 0 10px;margin-bottom:16px}.tabs button{white-space:nowrap;min-height:46px;color:var(--muted);background:#fffaf4}.tabs button.on{background:var(--dark);color:white;border-color:var(--dark)}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}.panel{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 8px 18px #472d1a0d}.panel h2{font-size:1.18rem;margin:0 0 12px}.label{font-weight:750;font-size:.94rem;display:block;margin:14px 0 8px}.searchrow{display:flex;gap:8px;margin-bottom:14px}.searchrow input{flex:1;min-width:0}input,select{min-height:50px;border:1px solid #c8b7a3;background:white;color:var(--text);width:100%;border-radius:10px;padding:12px}input[type=number]{font-size:1.35rem;font-weight:750;text-align:center}.items{display:flex;flex-direction:column;gap:8px;max-height:510px;overflow:auto;padding-right:2px}.item{width:100%;min-height:72px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:white;border-color:#e1d3c3}.item.active{border:2px solid var(--brown);background:#f4e8d9}.item small{font-weight:500;display:block;color:var(--muted);margin:3px 0 0}.item b{font-size:1.1rem}.stock{text-align:right;font-size:.94rem;white-space:nowrap}.stock.low{color:var(--red)}.chosen{background:#f3e5d4;border-radius:12px;padding:14px;min-height:72px}.chosen strong{font-size:1.1rem;display:block}.pickedlabel{color:var(--muted);font-size:.82rem;margin-bottom:4px;text-transform:uppercase;letter-spacing:.02em}.qtyline{display:grid;grid-template-columns:54px 1fr 54px;gap:8px}.qtyline button{font-size:1.35rem}.quickqty{display:flex;gap:8px;margin-top:8px}.quickqty button{flex:1;min-height:42px}.submit{width:100%;min-height:60px;font-size:1.08rem;margin-top:18px}.formnote{font-size:.86rem;color:var(--muted);margin-top:10px}.result{padding:12px 14px;border:1px solid #9db8a2;background:#e6f4e9;color:#245a37;border-radius:10px;margin-top:12px;font-weight:650}.result.err{background:#fce7e2;border-color:#d29990;color:#8f2f25}.hidden{display:none!important}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:530px}th{text-align:left;color:var(--muted);font-size:.9rem;padding:12px 10px;border-bottom:1px solid var(--border)}td{padding:14px 10px;border-bottom:1px solid var(--border)}.right{text-align:right}.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px}.stat{background:white;border:1px solid var(--border);border-radius:12px;padding:14px}.stat b{display:block;font-size:1.4rem;margin-top:6px;color:var(--dark)}.small{font-size:.84rem;color:var(--muted)}.returncard{border:1px solid var(--border);padding:12px;border-radius:12px;background:white;margin:8px 0}.returncard strong{display:block}.returncard small{display:block;margin:4px 0;color:var(--muted)}.returncard button{margin-top:9px}.good{color:var(--green)}dialog{width:min(520px,calc(100% - 24px));border:1px solid var(--border);border-radius:18px;padding:20px;background:var(--surface);color:var(--text)}dialog::backdrop{background:#2f241b88}dialog h2{margin-top:0}dialog button{width:100%;margin-top:9px}.empty{padding:24px;color:var(--muted);text-align:center}.cart{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}.cart h3{margin:0 0 8px;font-size:1.04rem}.cartrow{display:grid;grid-template-columns:1fr 90px 48px;align-items:center;gap:8px;background:white;border:1px solid var(--border);padding:10px;border-radius:10px;margin-bottom:8px}.cartrow strong{display:block;font-size:.95rem}.cartrow input{min-height:44px;font-size:1rem;padding:5px}.cartrow button{min-height:44px;padding:4px;color:var(--red)}.addline{width:100%;margin-top:10px;background:#fff;color:var(--brown);border:2px solid var(--brown)}.cartempty{color:var(--muted);font-size:.92rem;padding:10px 0}.subtle{background:none;border:0;text-decoration:underline;font-size:.85rem;color:var(--muted)}
+@media(min-width:721px) and (max-height:850px){header{padding:9px 18px}main{padding:12px 18px}.hero{margin-bottom:8px}.flag{margin-bottom:8px;padding:8px 10px}.actions{margin:8px 0}.action{min-height:54px;padding:10px}.tabs{margin-bottom:10px;padding-bottom:7px}.panel{padding:12px}.panel h2{margin-bottom:8px}.chosen{padding:10px;min-height:54px}.label{margin:9px 0 5px}input,select{min-height:44px;padding:8px 10px}.quickqty button{min-height:38px}.submit{min-height:50px;margin-top:12px}.items{max-height:400px}.item{min-height:62px}.formnote{margin-top:5px}} @media(max-width:720px){header{padding:12px 14px}.brand small{display:none}main{padding:13px}.grid{grid-template-columns:1fr;gap:12px}.items{max-height:280px}.hero{align-items:flex-start}.actions .action{padding:12px;font-size:.98rem}.panel{padding:14px}.summary-grid{grid-template-columns:1fr}.badge{font-size:.68rem}.role label{display:none}.role select{font-size:.8rem}h1{font-size:1.4rem}.flag{margin-bottom:14px}}
+
+.woodfilter{padding:10px 12px;background:#f2e5d4;border-radius:12px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.woodrule{grid-column:1/-1;color:var(--dark);font-size:.9rem;line-height:1.35}.woodfilter label{grid-row:2;margin:3px 0}.woodfilter select{grid-row:3;min-width:0}.woodfilter select#woodType{grid-column:1}.woodfilter select#woodDimension{grid-column:2}#woodLengthWrap{grid-column:1/-1}#woodLengthWrap label{display:block}.adminfields{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}.checkrow{display:flex;align-items:center;gap:10px;font-weight:650;margin-top:12px}.checkrow input{width:24px;min-height:24px;accent-color:var(--brown)}.adminlabor{display:grid;grid-template-columns:1.6fr 1fr 1fr auto;gap:10px;align-items:end;margin:12px 0 18px}.adminlabor button{min-height:50px}.adminlabor input{text-align:left;font-size:1rem}#purchaseView{max-width:900px}#purchaseView input[type=number]{text-align:left;font-size:1.1rem}@media(max-width:720px){.adminfields,.adminlabor{grid-template-columns:1fr 1fr}.adminlabor>div:first-child,.adminlabor>button{grid-column:1/-1}}.ocrbox{border:1px solid var(--border);background:#f7ede1;border-radius:12px;padding:14px;margin-top:12px}.ocrbox h3{margin:0 0 6px;font-size:1.04rem}.ocrbuttons{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.ocrbutton{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;border:1px solid var(--border);padding:10px 14px;background:white;color:var(--dark);font-weight:750;cursor:pointer}.ocrbutton.primary{background:var(--brown);color:white}.ocrfile{position:absolute;inset:0;opacity:0;cursor:pointer}.ocrbox textarea{width:100%;border:1px solid #c8b7a3;border-radius:10px;padding:10px;font:inherit;resize:vertical}.ocrbox img{max-width:100%;max-height:230px;display:block;margin:10px auto;border:1px solid var(--border);border-radius:8px;object-fit:contain}.ocrline{border:1px solid var(--border);background:#fffaf4;border-radius:10px;padding:10px;margin-top:8px}.ocrline p{overflow-wrap:anywhere}.ocrline button{margin-top:8px;width:100%}.ocrline .small{display:block;margin:5px 0}.centerbar{margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}.centerbar .label{margin-top:0}.recent{display:flex;gap:8px;flex-wrap:wrap}.recent button{min-height:44px;font-size:.88rem}.recent button.on{background:#e8d4b8;border-color:#946a48}.sectionlabel{font-weight:750;margin:8px 0;color:var(--dark);font-size:.92rem}.favorite{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.favorite button{min-height:44px;font-size:.9rem}.item .stock small{font-size:.78rem}.item.incart{background:#f3e5d4;border-color:#b99773}.basket-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cartrow{grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:12px}.cartrow .cartctl{display:flex;align-items:center;gap:4px}.cartctl button{min-width:40px;padding:5px;font-size:1.16rem;min-height:44px;color:var(--dark)}.cartctl input{width:53px;min-height:44px;padding:2px;font-size:1.12rem}.cartctl button.remove{color:var(--red);font-size:1rem;margin-left:4px;min-width:34px}.cartrow strong{font-size:1rem}.cartrow .small{display:block}.confirmbox{background:#f2e5d4;border-radius:12px;padding:12px;margin:12px 0 0}.confirmbox b{display:block;margin-top:3px}.warn{background:#fff0d9;border:1px solid #dcb779;border-radius:12px;padding:12px 14px;margin:0 0 12px;color:#754507}.warn ul{padding-left:22px;margin:8px 0 0}.warn strong{font-size:1rem}.warn button{margin-left:8px;min-height:38px;padding:6px 12px}.countpill{display:inline-block;background:#ffe1b6;color:#7a4713;margin-left:4px;border-radius:20px;padding:2px 6px;font-size:.78rem}.undo{margin-top:8px;min-height:44px;width:100%;border:1px solid #a87b68;color:#8f2f25}.scan-list{display:grid;gap:8px;margin:12px 0}.scan-list button{text-align:left;margin:0}.scan-list button.seen{background:#e6f4e9;border-color:#9db8a2;color:#245a37}.scan-status{min-height:50px;background:#f3e5d4;border-radius:10px;padding:10px;margin-top:10px}.returncard input{width:100px;margin-left:8px}.returncard button{display:inline-block;margin-left:8px}.scan-destination{font-size:.93rem;margin:10px 0}.selecthint{font-size:.9rem;margin-top:8px}.stockwarn{color:var(--red);font-weight:700}.list-empty{padding:20px 8px;text-align:center;color:var(--muted)}
+@media(max-width:720px){.centerbar{grid-template-columns:1fr;gap:6px}.centerbar .recent{gap:6px}.centerbar .recent button{flex:1}.cartrow{padding:10px}.cartctl button{min-width:42px}.items{max-height:300px}.favorite{gap:6px}.favorite button{flex:1}.panel h2{font-size:1.1rem}.confirmbox{margin-top:8px}.returncard button{margin-left:0;width:100%}.warn button{margin-left:0;margin-top:8px;width:100%}.hero .subtle{max-width:90px;padding:4px}}
+.plan-save{border-top:1px solid var(--border);margin-top:20px;padding-top:12px}.plan-save h3{margin:0}.plan-card{border:1px solid var(--border);border-radius:12px;background:white;padding:14px;margin:12px 0}.plan-card h3{margin:0 0 4px}.plan-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:0;background:none;color:inherit;position:static}.plan-card header p{margin:6px 0}.plan-line{display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}.plan-line input{width:100%;min-height:44px}.plan-line small{display:block;color:var(--muted);margin:3px 0}.plan-card .plan-remove{margin-top:8px;width:100%;color:var(--red)}.plan-card details{margin-top:8px}.plan-card .submit{margin-top:12px}.plan-list-note{padding:10px;background:#f2e5d4;border-radius:10px;margin:10px 0}.plan-state{font-size:.87rem;font-weight:700;color:var(--green)}@media(max-width:720px){.plan-card{padding:10px}.plan-line{grid-template-columns:minmax(0,1fr) 86px;gap:8px}.plan-card header{display:block}.plan-save .label{margin-top:8px}}.prepare-fields{display:grid;grid-template-columns:1fr 1.5fr 1.5fr;gap:12px;margin:16px 0}.prepare-fields label{font-weight:650}.prepare-fields input{margin-top:5px}.prepare-filter{display:flex;align-items:center;gap:12px;margin:12px 0}.prepare-filter input[type=search]{flex:2;min-width:150px}.prepare-filter select{flex:1;min-width:140px}.prepare-check{display:flex;gap:6px;align-items:center;white-space:nowrap}.prepare-check input{width:20px;min-height:20px}.prepare-table table{min-width:720px;width:100%;border-collapse:collapse}.prepare-table th{white-space:nowrap}.prepare-table td{padding:7px 10px}.prepare-table td small{display:block;color:var(--muted)}.prepare-table input[type=number]{width:104px;min-height:38px;padding:4px 8px;font-size:1rem}.prepare-table tr.chosen{background:#e8f4e8}.prepare-table tr.shortage{background:#fde9e5}.preview-good{color:var(--green);font-weight:700}.preview-bad{color:var(--red);font-weight:750}.prepare-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.prepare-footer button{white-space:nowrap;padding:10px 24px}.prepare-footer p{margin:5px 0}.plan-line .stock-preview{display:block;font-size:.86rem;margin-top:4px}@media(max-width:720px){.prepare-fields{grid-template-columns:1fr}.prepare-filter{flex-wrap:wrap}.prepare-footer{flex-wrap:wrap}.prepare-footer button{width:100%}}
+</style></head>
+<body><header><div class="brand"><strong>HOLZBAU ZAUNSCHIRM</strong><small>Zeiterfassung · Lagerverwaltung</small></div><div class="role"><span class="badge">TESTANSICHT</span><label for="role">Ansicht</label><select id="role"><option value="worker">Mitarbeiter</option><option value="admin" selected>Admin</option></select></div></header>
+<main><div class="hero"><div><h1>Lagerverwaltung</h1><p>Material schnell auf die richtige Kostenstelle buchen.</p></div><button class="subtle" id="reset">Test zurücksetzen</button></div><div class="flag">Nur Beispieldaten · Testbestände und Einkaufspreise sind fiktiv. Keine Verbindung zum echten Lagerbestand. Änderungen sind nur für diese Vorschau und werden beim Verlassen verworfen.</div>
+<div class="actions"><button id="take" class="action primary"><span class="ico">−</span> Material entnehmen</button><button id="give" class="action"><span class="ico">+</span> Material zurückgeben</button></div>
+<nav class="tabs" aria-label="Lagerverwaltung"><button data-view="take" class="on">Entnahme</button><button data-view="wood">Holz</button><button data-view="prepare" id="prepareTab" class="hidden">Liste vorbereiten</button><button data-view="plans">Materiallisten <span id="planBadge" class="countpill hidden"></span></button><button data-view="stock">Bestand <span class="countpill hidden" id="stockBadge"></span></button><button data-view="history">Buchungsverlauf</button><button data-view="receipt" id="receiptTab" class="hidden">Wareneingang</button><button data-view="direct" id="directTab" class="hidden">Direktlieferung</button><button data-view="report" id="reportTab" class="hidden">Nachkalkulation</button></nav>
+<div class="warn hidden" id="adminWarning" role="status"></div>
+<section id="takeView">
+<div class="panel centerbar"><div><label class="label" for="center">1. Kostenstelle wählen <button id="clearCenter" type="button" class="subtle" style="float:right;min-height:0;padding:0 0 0 8px">Auswahl löschen</button></label>
+<select id="center"><option value="">Baustelle / Kostenstelle wählen …</option><optgroup label="Baustellen (Beispiele)"><option value="2027001|Musterbaustelle A">2027001 · Musterbaustelle A</option><option value="2027002|Musterbaustelle B">2027002 · Musterbaustelle B</option><option value="2027003|Musterbaustelle C">2027003 · Musterbaustelle C</option></optgroup><optgroup label="Interne Kostenstellen"><option value="I-WERK|Werkstatt">Werkstatt</option><option value="I-LAGER|Lager / Eigenbedarf">Lager / Eigenbedarf</option><option value="I-BUS1|Bus 1">Bus 1</option><option value="I-BUS2|Bus 2">Bus 2</option><option value="I-BUS3|Bus 3">Bus 3</option><option value="I-BUS4|Bus 4">Bus 4</option></optgroup></select><p class="formnote" id="centerStatus">Kostenstelle einmal bewusst auswählen.</p></div><div><div class="sectionlabel">Zuletzt verwendete Kostenstellen</div><div class="recent" id="recentCenters"></div></div></div>
+<div class="grid" id="takeGrid"><div class="panel"><h2 id="articleHeading">2. Artikel hinzufügen</h2><div class="hidden woodfilter" id="woodFilter"><div class="woodrule">Latten/Staffeln: 4 oder 5 m, Stückzahl → lfm. KVH: 13-m-Stangen → m³. BSH: lfm → m³. Rauschalung: m² → m³.</div><label class="sectionlabel" for="woodType">Holzart</label><select id="woodType"><option value="">Alle Holzarten</option><option>KVH</option><option>BSH</option><option>Schnittholz</option><option>Nut-und-Federbretter</option><option>Glattkantbretter</option><option>Rauschalung</option><option>Platten</option></select><label class="sectionlabel" for="woodDimension">Querschnitt / Abmessung</label><select id="woodDimension"><option value="">Alle Abmessungen</option></select><div id="woodLengthWrap" class="hidden"><label class="sectionlabel" for="woodLength">Stangenlänge</label><select id="woodLength"><option value="">4 und 5 m</option><option value="4">4 m</option><option value="5">5 m</option></select></div></div><div class="searchrow"><input id="search" type="search" placeholder="Artikel oder Artikelnummer suchen" aria-label="Artikel suchen"><button class="primary" id="scan">▦ QR-Scan</button></div><div id="favoriteWrap"><div class="sectionlabel">Häufig gebuchte Artikel</div><div class="favorite" id="favorites"></div></div><div class="items" id="items"></div><p class="selecthint" id="articleHint">Antippen = 1 Packung bzw. Einheit in die Liste. Weitere Menge mit + einstellen.</p></div>
+<form class="panel" id="form"><div class="basket-head"><h2>3. Entnahmeliste</h2><span id="cartCount" class="small">0 Artikel</span></div><div id="cartRows" aria-live="polite"></div><div class="confirmbox">Buchen auf <b id="bookingDestination">Kostenstelle auswählen</b></div><label class="label" for="note">Notiz (optional)</label><input id="note" placeholder="z. B. Material für Montage"><button id="book" class="primary submit" type="submit" disabled>Entnahmeliste buchen</button><div class="formnote" id="hint">Mitarbeiter und Datum werden automatisch gespeichert.</div><div class="plan-save hidden" id="planSave"><h3>Für später vorbereiten</h3><label class="label" for="planDate">Geplante Entnahme</label><input id="planDate" type="date"><label class="label" for="planTitle">Bezeichnung (optional)</label><input id="planTitle" maxlength="100" placeholder="z. B. Montage morgen"><button type="button" class="addline" id="savePlan">Materialliste speichern</button><p class="formnote">Speichern zieht noch nichts vom Bestand ab.</p></div><div id="result" class="result hidden" role="status"></div><button class="undo hidden" type="button" id="undo">Letzte Buchung rückgängig machen</button></form></div>
+<section class="panel hidden" id="prepareView"><h2>Materialliste vorbereiten</h2><p>Artikel und Holz gemeinsam planen. Mengen direkt eintippen, mit Tab oder Enter zur nächsten Zeile. Noch keine Reservierung oder Entnahme.</p><div class="prepare-fields"><label>Entnahmedatum<input type="date" id="prepareDate"></label><label>Bezeichnung (optional)<input id="prepareTitle" maxlength="100" placeholder="z. B. Montage morgen"></label><label>Notiz (optional)<input id="prepareNote" placeholder="z. B. auf Bus 1 laden"></label></div><div class="prepare-filter"><input id="prepareSearch" type="search" placeholder="Artikel, Nummer oder Abmessung suchen" aria-label="Artikel für Materialliste suchen"><select id="prepareCategory" aria-label="Artikelgruppe"><option value="">Material und Holz</option><option value="material">Nur Material</option><option value="wood">Nur Holz</option></select><label class="prepare-check"><input id="prepareSelected" type="checkbox"> Nur ausgewählte</label></div><div class="tablewrap prepare-table"><table><thead><tr><th>Artikel / Abmessung</th><th>Einheit</th><th>Aktuell im Lager</th><th>Benötigt</th><th>Rest nach dieser Liste</th></tr></thead><tbody id="prepareRows"></tbody></table></div><div class="prepare-footer"><div><strong id="prepareSummary" aria-live="polite"></strong><p class="formnote">Vorschau nur für diese Liste; weitere offene Listen sind nicht reserviert.</p></div><button type="button" class="primary" id="prepareSave">Materialliste speichern</button></div><div id="prepareResult" role="status" class="result hidden"></div></section></section>
+<section class="panel hidden" id="plansView"><h2>Vorbereitete Materiallisten</h2><p>Material am Vortag zusammenstellen und speichern. Bei der Abholung tatsächliche Mengen prüfen und einmal ausbuchen.</p><div id="planList"></div><div id="planResult" class="result hidden" role="status"></div><details id="planDoneWrap" class="hidden"><summary>Erledigte und gestrichene Listen</summary><div id="planDone"></div></details><p class="formnote">Testdaten bleiben auf diesem Gerät. Im Echtbetrieb werden die Listen zentral zwischen Handy und Tablet geteilt.</p></section><section class="panel hidden" id="returnView"><h2>Material zurückgeben</h2><p>Zurückgegebene Menge einer ursprünglichen Entnahme zuordnen. Das entlastet dieselbe Kostenstelle.</p><div id="returns"></div><div id="returnResult" class="result hidden" role="status"></div></section>
+<section class="panel hidden" id="stockView"><h2>Aktueller Lagerbestand (Beispiel)</h2><div id="stockWarnings"></div><div class="tablewrap"><table><thead><tr><th>Artikel</th><th>Artikelnummer</th><th>Bestand</th><th>Mindestbestand</th><th id="priceHead" class="hidden">EK / Verrechnungseinheit</th></tr></thead><tbody id="stockRows"></tbody></table></div></section>
+<section class="panel hidden" id="historyView"><h2>Buchungsverlauf</h2><div class="tablewrap"><table><thead><tr><th>Artikel / Art</th><th>Kostenstelle</th><th>Menge</th><th>Mitarbeiter</th><th>Datum</th></tr></thead><tbody id="historyRows"></tbody></table></div><button type="button" class="undo hidden" id="historyUndo">Letzte Buchung rückgängig machen</button><div id="historyResult" class="result hidden" role="status"></div></section>
+<section class="panel hidden" id="purchaseView"><h2 id="purchaseTitle">Wareneingang</h2><p id="purchaseIntro"></p><div class="ocrbox" hidden><h3>Lieferschein fotografieren</h3><p>Foto direkt am Tablet aufnehmen oder aus der Galerie wählen. Texterkennung läuft lokal im Browser. Keine Daten werden automatisch gebucht.</p><div class="ocrbuttons"><label class="ocrbutton primary">📷 Foto aufnehmen<input class="ocrfile" id="slipCamera" type="file" accept="image/*" capture="environment"></label><label class="ocrbutton">Foto auswählen<input class="ocrfile" type="file" accept="image/*" id="slipFile"></label><button id="slipExample" type="button">Test-Lieferschein lesen</button></div><div class="hidden" id="slipPreviewWrap"><img id="slipPreview" alt="Vorschau des ausgewählten Lieferscheins"><div class="scan-status" id="slipStatus" role="status">Bereit.</div><button id="slipClear" type="button">Foto entfernen</button></div><div id="slipReview" class="hidden"><label class="label" for="slipText">Erkannter Text (bitte prüfen)</label><textarea id="slipText" rows="6"></textarea><button type="button" id="slipParse">Vorschläge neu auswerten</button><div class="adminfields"><div><label class="label" for="slipSupplier">Erkannter Lieferant</label><input id="slipSupplier"></div><div><label class="label" for="slipNumber">Erkannte Lieferscheinnummer</label><input id="slipNumber"></div><div><label class="label" for="slipDate">Erkanntes Lieferdatum</label><input type="date" id="slipDate"></div></div><div id="slipLines"></div><p class="formnote">Artikelzuordnung und Menge am Original kontrollieren. Übernahme füllt nur einen Entwurf. Rechnungsnummer, Position und Nettobetrag bleiben manuell zu ergänzen.</p></div></div><form id="purchaseForm"><div class="adminfields"><div><label class="label" for="supplier">Lieferant *</label><input id="supplier" required placeholder="z. B. Musterlieferant"></div><div><label class="label" for="invoiceNumber">Rechnungsnummer *</label><input id="invoiceNumber" required placeholder="z. B. TEST-001"></div><div><label class="label" for="invoiceDate">Rechnungsdatum *</label><input type="date" id="invoiceDate" required></div><div><label class="label" for="invoiceLine">Rechnungsposition *</label><input id="invoiceLine" required placeholder="z. B. 1"></div></div><div class="hidden" id="directCenterWrap"><label class="label" for="directCenter">Ziel-Kostenstelle *</label><select id="directCenter"></select></div><div class="adminfields"><div><label class="label" for="deliveryNumber">Lieferscheinnummer (optional)</label><input id="deliveryNumber" placeholder="Lieferschein-Referenz"></div><div><label class="label" for="deliveryDate">Lieferdatum (optional)</label><input type="date" id="deliveryDate"></div></div><label class="label" for="purchaseItem">Artikel *</label><select id="purchaseItem" required><option value="">Artikel wählen …</option></select><div class="adminfields"><div><label class="label" for="purchaseQty" id="purchaseQtyLabel">Erhaltene Menge *</label><input id="purchaseQty" type="number" step="1" min="1" required placeholder="1"></div><div><label class="label" for="purchaseNet">Positionssumme netto (€) *</label><input id="purchaseNet" type="number" min="0" step="0.01" required placeholder="0,00"></div></div><p class="formnote">Menge in Lagereinheit erfassen, tatsächliche Nettosumme der Rechnungsposition eingeben. Die App rechnet den Einkaufspreis je Abrechnungseinheit aus. Nur bestätigte Lieferung buchen; Fracht separat zuordnen.</p><div class="confirmbox" id="purchaseCalc">Artikel, Menge und Nettosumme auswählen.</div><label class="checkrow"><input type="checkbox" id="updatePrice"> Einkaufspreis für künftige Lagerentnahmen aktualisieren</label><p class="formnote">Bereits gebuchte Kosten bleiben unverändert. Projektsonderpreise nicht pauschal übernehmen.</p><button class="primary submit" id="purchaseBook" type="submit">Wareneingang buchen</button><div id="purchaseResult" class="result hidden" role="status"></div></form></section>
+<section class="panel hidden" id="reportView"><h2>Nachkalkulation je Kostenstelle</h2><p>Material aus Lagerentnahmen und Direktlieferungen plus Arbeitskosten. Stunden werden hier nur mit Testwerten erfasst; im Echtbetrieb kommen sie aus der Zeiterfassung.</p><form id="laborForm" class="adminlabor"><div><label class="label" for="laborCenter">Kostenstelle</label><select id="laborCenter" required></select></div><div><label class="label" for="laborHours">Arbeitsstunden gesamt</label><input id="laborHours" type="number" min="0" step=".01" required placeholder="0"></div><div><label class="label" for="laborRate">Interne Kosten je Stunde (€)</label><input id="laborRate" type="number" min="0" step=".01" required placeholder="0,00"></div><button type="submit" class="primary">Teststunden übernehmen</button></form><div id="laborResult" class="result hidden" role="status"></div><div class="summary-grid"><div class="stat">Materialkosten netto<b id="calcMaterial">€ 0,00</b></div><div class="stat">Arbeitskosten<b id="calcLabor">€ 0,00</b></div><div class="stat">Gesamtkosten<b id="calcTotal">€ 0,00</b></div></div><div class="tablewrap"><table><thead><tr><th>Kostenstelle</th><th class="right">Material</th><th class="right">Stunden</th><th class="right">Arbeit</th><th class="right">Gesamt</th></tr></thead><tbody id="calcRows"></tbody></table></div><button id="calcCsv" style="margin-top:14px">Nachkalkulation CSV</button><details style="margin-top:22px"><summary>Materialkosten im Detail</summary><div class="summary-grid"><div class="stat">Netto-Materialkosten<b id="totalCost">€ 0,00</b></div><div class="stat">Buchungen<b id="totalRows">0</b></div><div class="stat">Kostenstellen<b id="totalCenters">0</b></div></div><div class="tablewrap"><table><thead><tr><th>Kostenstelle</th><th>Buchungen</th><th class="right">Materialkosten netto</th></tr></thead><tbody id="reportRows"></tbody></table></div><button id="csv" style="margin-top:14px">CSV exportieren</button></details></section>
+</main><dialog id="scanDialog"><h2>Sammelscan testen</h2><p>Hier werden QR-Codes simuliert. Wähle mehrere Beispielcodes ohne den Scanner zu schließen. Derselbe Code wird nicht automatisch doppelt gezählt.</p><div class="scan-destination">Ziel: <strong id="scanCenter"></strong></div><div class="scan-list" id="scanItems"></div><div class="scan-status" id="scanStatus" role="status">Bereit zum Scannen.</div><button class="primary" id="closeScan">Fertig · Entnahmeliste prüfen</button></dialog>
+<script>'use strict';
+// This is a private browser-local mock. Pack prices, thresholds and quantities are invented.
+const exampleItems=[
+ {id:'A1',name:'TG-SK 5 × 80',cat:'Holzbauschrauben',unit:'Packungen',stock:24,min:6,price:12},
+ {id:'A2',name:'TG-TK 8 × 160',cat:'Holzbauschrauben',unit:'Packungen',stock:12,min:4,price:39},
+ {id:'A3',name:'Ankernagel 4 × 50',cat:'Befestigungsmittel',unit:'Packungen',stock:18,min:5,price:4.50},
+ {id:'A4',name:'Klebeband 60 mm',cat:'Verbrauchsmaterial',unit:'Rollen',stock:24,min:5,price:8.4},
+ {id:'A5',name:'Folienkleber',cat:'Verbrauchsmaterial',unit:'Kartuschen',stock:5,min:5,price:6.25},
+ {id:'H3',name:'KVH 6 × 12 cm · 13 m',cat:'KVH · 13-m-Stange',unit:'Stk',length:13,stock:16,min:4,price:39.80},
+ {id:'H4',name:'Schnittholz 5 × 8 cm',cat:'Schnittholz',unit:'lfm',stock:45.5,min:10,price:2.40},
+ {id:'H5',name:'BSH 12 × 24 cm',cat:'Brettschichtholz (BSH)',unit:'lfm',stock:36.75,min:8,price:16.80},
+ {id:'H2',name:'OSB 15 mm, 250 × 125 cm',cat:'Platten',unit:'Stk',stock:32,min:6,price:21.50},
+ {id:'H6',name:'KVH 8 × 16 cm · 13 m',cat:'KVH · 13-m-Stange',unit:'Stk',length:13,stock:8,min:2,price:70.72},
+ {id:'H7',name:'KVH 10 × 20 cm · 13 m',cat:'KVH · 13-m-Stange',unit:'Stk',length:13,stock:6,min:2,price:110.50},
+ {id:'H8',name:'BSH 16 × 32 cm',cat:'Brettschichtholz (BSH)',unit:'lfm',stock:24.50,min:5,price:28.16},
+ {id:'H9',name:'Schnittholz 4 × 6 cm',cat:'Schnittholz',unit:'lfm',stock:52,min:10,price:1.08},
+ {id:'H10',name:'Fi/Ta Latte 4 × 5 cm',cat:'Latten · Standardware',unit:'lfm',stock:120,min:20,price:.75},
+ {id:'H11',name:'Fichte Glattkant 19 × 145 mm',cat:'Glattkantbretter',unit:'m²',stock:35.5,min:7,price:11},
+ {id:'H12',name:'Lärche Glattkant 19 × 145 mm',cat:'Glattkantbretter',unit:'m²',stock:20,min:5,price:24},
+ {id:'H13',name:'Lärche Glattkant 19 × 70 mm',cat:'Glattkantbretter',unit:'m²',stock:20,min:5,price:20},
+ {id:'H14',name:'Lärche Glattkant 19 × 115 mm',cat:'Glattkantbretter',unit:'m²',stock:21,min:5,price:20},
+ {id:'H15',name:'Fichte N+F / Fasebrett 19 × 147 mm',cat:'Nut-und-Federbretter · Profil im Echtbestand prüfen',unit:'m²',stock:65,min:10,price:11},
+ {id:'H16',name:'Lärche Fasebrett mit Feder 19 × 147 mm',cat:'Nut-und-Federbretter',unit:'m²',stock:38,min:8,price:24},
+ {id:'H17',name:'Fi/Ta Rauschalung 24 mm · 80–160 mm',cat:'Rauschalung · variable Breite',unit:'m²',stock:75,min:10,price:6},
+ {id:'H18',name:'Fichte Rauschalung 24 × 180 mm',cat:'Rauschalung · Fixbreite',unit:'m²',stock:55,min:10,price:6},
+ {id:'H19',name:'Fichte Latte gehobelt 19 × 43 mm',cat:'Latten · 4 m Lieferlänge',unit:'lfm',stock:80,min:10,price:1.10},
+ {id:'H20',name:'Fichte Latte 3 × 5 cm',cat:'Latten · 5 m Lieferlänge',unit:'lfm',stock:80,min:10,price:.60},
+ {id:'H21',name:'Lärche Glattkant 19 × 195 mm',cat:'Glattkantbretter',unit:'m²',stock:30,min:5,price:24},
+ {id:'H22',name:'Lärche Glattkant 40 × 145 mm',cat:'Glattkantbretter',unit:'m²',stock:24,min:5,price:49}
+];
+// Standard lengths are discrete stock items. Keep older demo lfm records intact.
+const legacyLatten=new Set(['H4','H9','H10','H19','H20']);
+const standardLatten=[
+ ['L45','Fi/Ta Latte','4 × 5 cm',.04,.05,.80,'m³ oder lfm'],
+ ['L58','Fi Staffel','5 × 8 cm',.05,.08,1.60,'m³'],
+ ['L46','Fi Latte','4 × 6 cm',.04,.06,1.10,'m³'],
+ ['L1943','Fi Latte gehobelt','19 × 43 mm',.019,.043,1.10,'Stk oder m³'],
+ ['L35','Fi Latte','3 × 5 cm',.03,.05,.60,'m³']
+];
+for(let idx=exampleItems.length-1;idx>=0;idx--)if(legacyLatten.has(exampleItems[idx].id))exampleItems.splice(idx,1);
+for(const [id,n,d,w,h,rate,purchaseBasis] of standardLatten)for(const length of [4,5]){
+ exampleItems.push({id:id+'-'+length,name:n+' '+d+' · '+length+' m',cat:'Schnittholz · Standardlänge',woodType:'Schnittholz',woodDimension:d,length,unit:'Stk',stock:20,min:5,price:rate*length,volumePerUnit:w*h*length,purchaseBasis,billingUnit:'lfm',billingFactor:length,billingRate:rate});
+}
+// New demo data use packs, not the old demo's piece counts. Old demo storage is untouched.
+const key='hbz-lager-test-only-v2';
+const fresh=()=>({items:structuredClone(exampleItems),rows:[],plans:[],labor:{},recent:{worker:[],admin:[]}});
+let state=fresh();
+if(!state||!Array.isArray(state.items)||!Array.isArray(state.rows)||!state.recent)state=fresh();
+if(!state.labor)state.labor={};
+if(!Array.isArray(state.plans))state.plans=[];
+// Preserve old test transactions. A 5 m demo article cannot silently become a 13 m bar.
+if(state.items.some(i=>i.id==='H1')){
+ const old=state.items.find(i=>i.id==='H1');
+ if(state.rows.some(r=>r.itemId==='H1'))old.retired=true;else state.items=state.items.filter(i=>i.id!=='H1');
+}
+for(const i of state.items.filter(i=>legacyLatten.has(i.id))){
+ if(state.rows.some(r=>r.itemId===i.id))i.retired=true;else state.items=state.items.filter(x=>x.id!==i.id);
+}
+for(const i of exampleItems)if(!state.items.some(x=>x.id===i.id))state.items.push(structuredClone(i));
+const woodMeta={H2:{woodType:'Platten',woodDimension:'15 mm · 250 × 125 cm',volumePerUnit:.015*2.5*1.25},H3:{woodType:'KVH',woodDimension:'6 × 12 cm',volumePerUnit:.06*.12*13},H4:{woodType:'Schnittholz',woodDimension:'5 × 8 cm',volumePerUnit:.05*.08},H5:{woodType:'BSH',woodDimension:'12 × 24 cm',volumePerUnit:.12*.24},H6:{woodType:'KVH',woodDimension:'8 × 16 cm',volumePerUnit:.08*.16*13},H7:{woodType:'KVH',woodDimension:'10 × 20 cm',volumePerUnit:.10*.20*13},H8:{woodType:'BSH',woodDimension:'16 × 32 cm',volumePerUnit:.16*.32},H9:{woodType:'Schnittholz',woodDimension:'4 × 6 cm',volumePerUnit:.04*.06},
+ H10:{woodType:'Schnittholz',woodDimension:'4 × 5 cm',volumePerUnit:.04*.05,purchaseBasis:'m³ oder lfm'},
+ H11:{woodType:'Glattkantbretter',woodDimension:'19 × 145 mm',volumePerUnit:.019,purchaseBasis:'m²'},
+ H12:{woodType:'Glattkantbretter',woodDimension:'19 × 145 mm',volumePerUnit:.019,purchaseBasis:'m²'},
+ H13:{woodType:'Glattkantbretter',woodDimension:'19 × 70 mm',volumePerUnit:.019,purchaseBasis:'lfm'},
+ H14:{woodType:'Glattkantbretter',woodDimension:'19 × 115 mm',volumePerUnit:.019,purchaseBasis:'lfm'},
+ H15:{woodType:'Nut-und-Federbretter',woodDimension:'19 × 147 mm',purchaseBasis:'m² · Profil prüfen'},
+ H16:{woodType:'Nut-und-Federbretter',woodDimension:'19 × 147 mm',purchaseBasis:'m²'},
+ H17:{woodType:'Rauschalung',woodDimension:'24 mm · 80–160 mm',volumePerUnit:.024,purchaseBasis:'m³'},
+ H18:{woodType:'Rauschalung',woodDimension:'24 × 180 mm',volumePerUnit:.024,purchaseBasis:'m³'},
+ H19:{woodType:'Schnittholz',woodDimension:'19 × 43 mm',volumePerUnit:.019*.043,purchaseBasis:'Stk à 4 m'},
+ H20:{woodType:'Schnittholz',woodDimension:'3 × 5 cm',volumePerUnit:.03*.05,purchaseBasis:'m³'},
+ H21:{woodType:'Glattkantbretter',woodDimension:'19 × 195 mm',volumePerUnit:.019,purchaseBasis:'m²'},
+ H22:{woodType:'Glattkantbretter',woodDimension:'40 × 145 mm',volumePerUnit:.04,purchaseBasis:'m²'}};
+woodMeta.H3.purchaseBasis='m³';woodMeta.H4.purchaseBasis='m³';woodMeta.H5.purchaseBasis='m³';woodMeta.H6.purchaseBasis='m³';woodMeta.H7.purchaseBasis='m³';woodMeta.H8.purchaseBasis='m³';
+for(const i of state.items)if(woodMeta[i.id])Object.assign(i,woodMeta[i.id]);
+for(const i of exampleItems)if(woodMeta[i.id])Object.assign(i,woodMeta[i.id]);
+for(const i of [...state.items,...exampleItems]){
+ if(['KVH','BSH','Rauschalung'].includes(i.woodType)&&i.volumePerUnit){i.billingUnit='m³';i.billingFactor=i.volumePerUnit;i.billingRate=i.price/i.billingFactor;}
+ else if(i.woodType==='Schnittholz'&&i.length&&i.unit==='Stk'){i.billingUnit='lfm';i.billingFactor=i.length;i.billingRate=i.price/i.length;}
+}
+
+
+let view='take',role='admin',cart=[];
+const el=id=>document.getElementById(id);
+const nextDay=()=>{const d=new Date();d.setDate(d.getDate()+1);return d.toLocaleDateString('sv-SE')};
+const planDateLabel=d=>d?d.split('-').reverse().join('.'):'–';
+let planActual={};
+const money=x=>new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'}).format(x);
+const fmt=x=>new Intl.NumberFormat('de-AT',{maximumFractionDigits:2}).format(x);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const actor=()=>role==='admin'?'Test-Admin':'Test-Mitarbeiter';
+const nameCenter=v=>v?v.split('|').join(' · '):'Kostenstelle auswählen';
+const item=id=>state.items.find(i=>i.id===id);
+const line=id=>cart.find(c=>c.id===id);
+const pending=id=>line(id)?.qty||0;
+const center=()=>el('center').value;
+const roundQty=n=>Math.round(n*100)/100;
+const decimalUnit=i=>i.unit==='lfm'||i.unit==='m²';
+const minQty=i=>decimalUnit(i)?.01:1;
+const validQty=(q,max,i)=>Number.isFinite(q)&&q>=minQty(i)&&q<=max+1e-8&&(decimalUnit(i)?Math.abs(q-roundQty(q))<1e-8:Number.isInteger(q));
+const qtyText=(i,q)=>fmt(q)+' '+i.unit+(i.length?' ('+fmt(q*i.length)+' lfm)':'');
+const billingFmt=q=>new Intl.NumberFormat('de-AT',{maximumFractionDigits:6}).format(q);
+const billAmount=(i,q)=>q*(i.billingFactor||1);
+const billLabel=(i,q)=>i.billingUnit?' · Abrechnung '+billingFmt(billAmount(i,q))+' '+i.billingUnit:'';
+const movementCost=r=>r.netAmount!=null?r.netAmount:r.billingQty!=null&&r.billingRate!=null?r.billingQty*r.billingRate:r.qty*r.price;
+const isJobCost=r=>r.type!=='receipt';
+const costSign=r=>r.type==='out'||r.type==='direct'||r.type==='receipt'?1:-1;
+const groupedCosts=()=>{const g={};for(const r of state.rows)if(isJobCost(r)){const c=g[r.center]??={cost:0,n:0};c.cost+=costSign(r)*movementCost(r);c.n++}return g};
+
+const liveItems=()=>state.items.filter(i=>!i.retired);
+const woodItems=()=>liveItems().filter(i=>i.woodType);
+const activeItems=()=>view==='wood'?woodItems():liveItems().filter(i=>!i.woodType);
+const volumeText=(i,q)=>i.volumePerUnit?new Intl.NumberFormat('de-AT',{maximumFractionDigits:5}).format(i.volumePerUnit*q)+' m³':'';
+function renderWoodFilters(){
+ const wood=view==='wood';
+ el('woodFilter').classList.toggle('hidden',!wood);
+ el('articleHeading').textContent=wood?'2. Holz auswählen':'2. Artikel hinzufügen';
+ el('articleHint').textContent=wood?'Latten/Staffeln: Stück à 4/5 m. KVH: Stück à 13 m. BSH: lfm. Bretter: m².':'Antippen = 1 Packung bzw. Einheit in die Liste. Weitere Menge mit + einstellen.';
+ if(wood){
+  const type=el('woodType').value,old=el('woodDimension').value;el('woodLengthWrap').classList.toggle('hidden',type!=='Schnittholz');if(type!=='Schnittholz')el('woodLength').value='';
+  const dims=[...new Set(woodItems().filter(i=>!type||i.woodType===type).map(i=>i.woodDimension))];
+  el('woodDimension').innerHTML='<option value="">Alle Abmessungen</option>'+dims.map(d=>'<option>'+esc(d)+'</option>').join('');
+  el('woodDimension').value=dims.includes(old)?old:'';
+ }
+}
+const filteredItems=()=>activeItems().filter(i=>view!=='wood'||((!el('woodType').value||i.woodType===el('woodType').value)&&(!el('woodDimension').value||i.woodDimension===el('woodDimension').value)&&(!el('woodLength').value||i.length===Number(el('woodLength').value))));
+
+const labelType=r=>({out:'Entnahme',cancel:'Storno',return:'Rückgabe',receipt:'Wareneingang',direct:'Direktlieferung'})[r.type]||r.type;
+const allowedReturn=r=>r.type==='out'&&r.remaining>0&&(role==='admin'||r.actor===actor());
+function persist(){}
+function result(id,msg,bad=false){el(id).textContent=msg;el(id).className='result'+(bad?' err':'')}
+function hideResults(){['result','returnResult','historyResult','purchaseResult','laborResult','planResult'].forEach(id=>el(id).classList.add('hidden'))}
+function row(i){let q=pending(i.id);return '<button class="item '+(q?'incart':'')+'" data-add="'+i.id+'" type="button" '+(!q&&i.stock<minQty(i)?'disabled':'')+'><div><b>'+esc(i.name)+'</b><small>'+esc(i.id+' · '+i.cat)+'</small></div><div class="stock '+(i.stock<=i.min?'low':'')+'">'+esc(qtyText(i,i.stock))+'<small>'+(q?fmt(q)+' in Liste':i.stock<=i.min?'Mindestbestand erreicht':'verfügbar')+'</small></div></button>'}
+function renderItems(){
+ const q=el('search').value.toLowerCase().trim().replace(/\s+/g,' ');
+ const normalized=s=>s.toLowerCase().replace(/\s*[x×]\s*/g,'x');
+ renderWoodFilters();
+ el('items').innerHTML=filteredItems().filter(i=>normalized(i.name+' '+i.cat+' '+i.id).includes(normalized(q))).map(row).join('')||'<p class="empty">Kein Artikel gefunden.</p>';
+ el('favoriteWrap').classList.toggle('hidden',!!q||view==='wood');
+ const counts={};for(const r of state.rows)if(r.type==='out'&&r.actor===actor())counts[r.itemId]=(counts[r.itemId]||0)+1;
+ const favorites=[...activeItems()].sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)).slice(0,3);
+ el('favorites').innerHTML=favorites.map(i=>'<button type="button" data-add="'+i.id+'" '+(i.stock<minQty(i)?'disabled':'')+'>'+esc(i.name)+'</button>').join('');
+}
+function renderCenter(){
+ const v=center(), recent=state.recent[role]||[];
+ el('centerStatus').textContent=v?'Bleibt für weitere Entnahmen ausgewählt.':'Kostenstelle einmal bewusst auswählen.';
+ el('centerStatus').style.color=v?'#286342':'';
+ el('bookingDestination').textContent=nameCenter(v);
+ el('scanCenter').textContent=nameCenter(v);
+ el('recentCenters').innerHTML=recent.length?recent.map(c=>'<button type="button" class="'+(c===v?'on':'')+'" data-center="'+esc(c)+'">'+esc(c.split('|')[1])+'</button>').join(''):'<span class="small">Erscheinen nach der ersten Buchung.</span>';
+ el('book').disabled=!cart.length||!v||cart.some(c=>!item(c.id)||!validQty(c.qty,item(c.id).stock,item(c.id)));el('savePlan').disabled=!cart.length||!v;el('prepareSave').disabled=!cart.length||!v||!el('prepareDate').value;
+}
+function renderCart(){
+ el('cartCount').textContent=cart.length+' Artikel';
+ el('cartRows').innerHTML=cart.map(c=>{const i=item(c.id);return '<div class="cartrow"><div><strong>'+esc(i.name)+'</strong><span class="small">'+esc(i.unit)+(i.length?' à '+i.length+' m · '+fmt(c.qty*i.length)+' lfm':'')+esc(billLabel(i,c.qty))+' · '+fmt(i.stock)+' verfügbar</span></div><div class="cartctl"><button type="button" data-step="-1" data-id="'+i.id+'" aria-label="Menge verringern '+esc(i.name)+'" '+(c.qty-1<minQty(i)-1e-8?'disabled':'')+'>−</button><input type="number" step="'+minQty(i)+'" min="'+minQty(i)+'" max="'+i.stock+'" value="'+c.qty+'" data-cartqty="'+i.id+'" aria-label="Menge '+esc(i.name)+'"><button type="button" data-step="1" data-id="'+i.id+'" aria-label="Menge erhöhen '+esc(i.name)+'" '+(c.qty+1>i.stock+1e-8?'disabled':'')+'>+</button><button type="button" class="remove" data-remove="'+i.id+'" aria-label="Entfernen '+esc(i.name)+'">✕</button></div></div>'}).join('')||'<div class="list-empty">Noch kein Artikel. Tippe auf einen Artikel oder starte den QR-Scan.</div>';
+ el('book').textContent=cart.length?'Alle '+cart.length+' Artikel buchen':'Entnahmeliste buchen';renderCenter();
+}
+function renderScan(){
+ el('scanItems').innerHTML=activeItems().map(i=>'<button type="button" data-scan="'+i.id+'" class="'+(pending(i.id)?'seen':'')+'" '+(i.stock<minQty(i)&&!pending(i.id)?'disabled':'')+'>'+esc(i.id+' · '+i.name)+(pending(i.id)?' · ✓ in Liste ('+pending(i.id)+')':'')+'</button>').join('');
+ el('scanCenter').textContent=nameCenter(center());
+}
+function add(id,scanning=false){
+ const i=item(id); if(!i||i.retired)return;
+ let msg,bad=false;
+ if(pending(id)){msg=i.name+' ist bereits in der Liste. Für weitere '+i.unit+' bewusst + drücken.';}
+ else if(i.stock<minQty(i)){msg='Kein Bestand für '+i.name+'.';bad=true;}
+ else{cart.push({id,qty:Math.min(1,i.stock)});msg=i.name+' hinzugefügt · noch nicht gebucht.';}
+ renderCart();renderItems();renderScan();
+ if(scanning){el('scanStatus').textContent=msg;el('scanStatus').style.color=bad?'var(--red)':'';}
+ else result('result',msg,bad);
+}
+function lastUndoable(){
+ const own=state.rows.filter(r=>r.type==='out'&&r.actor===actor());
+ const latest=own.at(-1);if(!latest)return [];
+ const group=own.filter(r=>r.batchId===latest.batchId);
+ return group.every(r=>r.remaining===r.qty)?group:[];
+}
+function renderAll(){
+ renderItems();renderCart();renderScan();
+ const admin=role==='admin',low=liveItems().filter(i=>i.stock<=i.min);
+ for(const id of ['receiptTab','directTab','reportTab','prepareTab'])el(id).classList.toggle('hidden',!admin);el('priceHead').classList.toggle('hidden',!admin);
+ el('stockBadge').classList.toggle('hidden',!admin||!low.length);el('stockBadge').textContent=low.length;
+ el('adminWarning').classList.toggle('hidden',!admin||!low.length);
+ el('adminWarning').innerHTML=low.length?'<strong>⚠ '+low.length+' Artikel am oder unter Mindestbestand</strong><button type="button" id="warningOpen">Bestand prüfen</button>':'';
+ if(el('warningOpen'))el('warningOpen').onclick=()=>activate('stock');
+ el('stockWarnings').innerHTML=admin&&low.length?'<div class="warn"><strong>Nachbestellen prüfen</strong><ul>'+low.map(i=>'<li>'+esc(i.name)+': '+fmt(i.stock)+' '+esc(i.unit)+' (Mindestbestand '+fmt(i.min)+')</li>').join('')+'</ul></div>':'';
+ el('stockRows').innerHTML=state.items.map(i=>'<tr><td>'+esc(i.name)+(i.retired?' (alter Testartikel)':'')+'</td><td>'+esc(i.id)+'</td><td class="'+(i.stock<=i.min?'stockwarn':'')+'">'+esc(qtyText(i,i.stock))+'</td><td>'+esc(qtyText(i,i.min))+'</td>'+(admin?'<td>'+money(i.billingRate??i.price)+' / '+esc(i.billingUnit||i.unit)+(i.purchaseBasis?'<br><span class="small">Einkauf: '+esc(i.purchaseBasis)+'</span>':'')+'</td>':'')+'</tr>').join('');
+ const rows=state.rows.filter(r=>admin||r.actor===actor());
+ el('historyRows').innerHTML=rows.slice().reverse().map(r=>'<tr><td><strong>'+esc(r.name)+'</strong><br><span class="small">'+labelType(r)+(admin&&r.invoiceNumber?' · '+esc(r.supplier)+' · '+esc(r.invoiceNumber)+' / Pos. '+esc(r.invoiceLine)+(r.deliveryNumber?' · LS '+esc(r.deliveryNumber):''):'')+'</span></td><td>'+esc(nameCenter(r.center))+'</td><td>'+(r.type==='out'?'−':r.type==='direct'?'':'+')+esc(qtyText(item(r.itemId),r.qty))+(r.billingUnit&&admin?'<br><span class="small">Abrechnung '+billingFmt(r.billingQty)+' '+esc(r.billingUnit)+'</span>':'')+'</td><td>'+esc(r.actor)+'</td><td>'+new Date(r.date).toLocaleString('de-AT')+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">Noch keine Testbuchungen vorhanden.</td></tr>';
+ el('returns').innerHTML=state.rows.filter(allowedReturn).map(r=>'<article class="returncard"><strong>'+esc(r.name)+' · '+esc(qtyText(item(r.itemId),r.remaining))+' rückgebbar</strong><small>'+esc(nameCenter(r.center))+' · '+esc(r.actor)+'</small><label>Menge <input type="number" min="'+minQty(item(r.itemId))+'" max="'+r.remaining+'" step="'+minQty(item(r.itemId))+'" value="'+r.remaining+'" id="return-'+r.id+'"></label><button data-return="'+r.id+'">Rückgabe buchen</button></article>').join('')||'<p class="empty">Keine offenen Entnahmen für eine Rückgabe.</p>';
+ const grouped=admin?groupedCosts():{};
+ el('totalCost').textContent=money(Object.values(grouped).reduce((s,g)=>s+g.cost,0));
+ el('totalRows').textContent=admin?state.rows.filter(isJobCost).length:0;el('totalCenters').textContent=Object.keys(grouped).length;
+ el('reportRows').innerHTML=Object.entries(grouped).map(([k,g])=>'<tr><td>'+esc(nameCenter(k))+'</td><td>'+g.n+'</td><td class="right"><strong>'+money(g.cost)+'</strong></td></tr>').join('')||'<tr><td colspan="3" class="empty">Noch keine Kosten gebucht.</td></tr>';
+ el('planSave').classList.toggle('hidden',!admin);renderPlans();if(view==='prepare')renderPrepare();
+ if(admin){renderPurchase();renderCalc(grouped)}else{el('calcRows').innerHTML='';el('calcMaterial').textContent='';el('calcLabor').textContent='';el('calcTotal').textContent=''}
+ const canUndo=lastUndoable().length>0;['undo','historyUndo'].forEach(id=>el(id).classList.toggle('hidden',!canUndo));
+}
+function activate(v){
+ if(role!=='admin'&&['receipt','direct','report','prepare'].includes(v))v='take';
+ if(view!==v&&(v==='wood'||v==='take'))el('search').value='';
+ view=v;for(const n of ['take','return','stock','history','report','plans'])el(n+'View').classList.toggle('hidden',n!==v&&!((v==='wood'||v==='prepare')&&n==='take'));
+ el('takeGrid').classList.toggle('hidden',v==='prepare');el('prepareView').classList.toggle('hidden',v!=='prepare');el('purchaseView').classList.toggle('hidden',!['receipt','direct'].includes(v));
+ document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('on',x.dataset.view===v));
+ if(v==='receipt'||v==='direct'){el('updatePrice').checked=v==='receipt';el('purchaseResult').classList.add('hidden')}
+ el('take').classList.toggle('primary',v==='take'||v==='wood');el('give').classList.toggle('primary',v==='return');renderAll();
+}
+function makeMovement(i,q,destination,batchId,date,note,planId=null){
+ i.stock=roundQty(i.stock-q);
+ return {id:crypto.randomUUID(),batchId,type:'out',itemId:i.id,name:i.name,qty:q,unit:i.unit,center:destination,price:i.price,billingUnit:i.billingUnit||null,billingFactor:i.billingFactor||null,billingQty:i.billingUnit?billAmount(i,q):null,billingRate:i.billingRate??null,volume:i.volumePerUnit?i.volumePerUnit*q:null,date,remaining:q,note,actor:actor(),planId};
+}
+function stockPreview(i,q){
+ const rest=roundQty(i.stock-q);
+ return rest<0?{text:'Fehlmenge: '+fmt(-rest)+' '+i.unit,bad:true}:{text:fmt(rest)+' '+i.unit,bad:false};
+}
+function prepareRows(){
+ const search=el('prepareSearch').value.toLowerCase().replace(/\s*[x×]\s*/g,'x');
+ const category=el('prepareCategory').value;
+ return liveItems().filter(i=>(!category||(category==='wood')===!!i.woodType)&&(!el('prepareSelected').checked||line(i.id))&&[i.name,i.cat,i.id].join(' ').toLowerCase().replace(/\s*[x×]\s*/g,'x').includes(search));
+}
+function updatePrepareSummary(){
+ const bad=cart.filter(c=>{const i=item(c.id);return !i||!validQty(c.qty,Infinity,i)||c.qty>i.stock+1e-8}).length;
+ el('prepareSummary').textContent=cart.length+' Artikel ausgewählt'+(bad?' · '+bad+' Position(en) prüfen':' · alle Mengen verfügbar');
+ el('prepareSummary').className=bad?'preview-bad':'preview-good';renderCenter();
+}
+function updatePrepareRow(tr,i,q){
+ const invalid=q!==0&&!validQty(q,Infinity,i);const preview=stockPreview(i,q);
+ tr.classList.toggle('chosen',q>0&&!preview.bad&&!invalid);tr.classList.toggle('shortage',preview.bad||invalid);
+ const out=tr.querySelector('[data-preview]');out.textContent=invalid?'Menge prüfen':preview.text;out.className=invalid||preview.bad?'preview-bad':'preview-good';
+}
+function renderPrepare(){
+ el('prepareRows').innerHTML=prepareRows().map(i=>{
+ const q=pending(i.id),pv=stockPreview(i,q);
+ return '<tr data-preparerow="'+esc(i.id)+'"><td><strong>'+esc(i.name)+'</strong><small>'+esc(i.id+' · '+i.cat)+'</small></td><td>'+esc(i.unit)+'</td><td>'+esc(fmt(i.stock))+'</td><td><input data-prepareqty="'+esc(i.id)+'" aria-label="Benötigt '+esc(i.name)+'" type="number" step="'+minQty(i)+'" min="0" placeholder="0" value="'+(q?esc(q):'')+'"></td><td data-preview class="'+(pv.bad?'preview-bad':'preview-good')+'">'+esc(pv.text)+'</td></tr>';
+ }).join('')||'<tr><td colspan="5">Keine passenden Artikel.</td></tr>';
+ for(const tr of el('prepareRows').querySelectorAll('[data-preparerow]')){const i=item(tr.dataset.preparerow);updatePrepareRow(tr,i,pending(i.id))}
+ updatePrepareSummary();
+}
+el('prepareRows').oninput=e=>{
+ const b=e.target.closest('[data-prepareqty]');if(!b)return;
+ const i=item(b.dataset.prepareqty),q=b.value===''?0:Number(b.value);
+ if(q===0)cart=cart.filter(c=>c.id!==i.id);else if(line(i.id))line(i.id).qty=q;else cart.push({id:i.id,qty:q});
+ updatePrepareRow(b.closest('tr'),i,q);updatePrepareSummary();
+};
+el('prepareRows').onkeydown=e=>{if(e.key!=='Enter')return;const b=e.target.closest('[data-prepareqty]');if(!b)return;e.preventDefault();const inputs=[...el('prepareRows').querySelectorAll('[data-prepareqty]')];const next=inputs[inputs.indexOf(b)+(e.shiftKey?-1:1)];next?.focus();next?.select();};
+el('prepareSearch').oninput=renderPrepare;el('prepareCategory').onchange=renderPrepare;el('prepareSelected').onchange=renderPrepare;
+el('prepareDate').value=nextDay();el('prepareDate').onchange=renderCenter;el('prepareSave').onclick=()=>savePlan(true);
+function getPlan(id){return state.plans.find(p=>p.id===id)}
+function renderPlans(){
+ const pendingPlans=state.plans.filter(p=>p.status==='open').sort((a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created));
+ el('planBadge').classList.toggle('hidden',!pendingPlans.length);el('planBadge').textContent=pendingPlans.length;
+ el('planList').innerHTML=pendingPlans.map(p=>{
+ const availability=p.lines.every(l=>{const i=item(l.id);return i&&!i.retired&&validQty(l.qty,i.stock,i)});
+ return '<article class="plan-card" data-plan-card="'+esc(p.id)+'"><header><div><h3>'+esc(p.title||'Materialliste')+'</h3><b>'+esc(nameCenter(p.center))+'</b><p class="small">Geplant: '+esc(planDateLabel(p.date))+' · '+p.lines.length+' Artikel</p></div><span class="plan-state">Offen · noch nicht gebucht</span></header>'+(p.note?'<p>'+esc(p.note)+'</p>':'')+(!availability?'<p class="warn">Nicht alle geplanten Mengen sind aktuell verfügbar. Fehlmengen vor dem Ausbuchen prüfen.</p>':'')+'<div class="plan-list-note">Mengen kontrollieren. 0 = Artikel nicht mitgenommen.</div>'+p.lines.map(l=>{const i=item(l.id);const actual=planActual[p.id]?.[l.id]??l.qty;const pv=i?stockPreview(i,Number(actual)):null;return '<div class="plan-line"><div><strong>'+esc(i?.name||l.name)+'</strong><small>Geplant '+esc(fmt(l.qty)+' '+l.unit)+' · '+esc(i?fmt(i.stock)+' verfügbar':'nicht verfügbar')+'</small><span class="stock-preview '+(pv&&!pv.bad?'preview-good':'preview-bad')+'" data-plan-preview>'+esc(pv?pv.text:'Nicht verfügbar')+'</span></div><label class="small">Ist-Menge<input aria-label="Ist-Menge '+esc(i?.name||l.name)+'" data-plan-qty="'+esc(l.id)+'" data-plan-id="'+esc(p.id)+'" type="number" min="0" step="'+(i?minQty(i):1)+'" value="'+esc(actual)+'"></label></div>'}).join('')+'<button type="button" data-plan-book="'+esc(p.id)+'" class="primary submit">Alles ausbuchen</button>'+(role==='admin'?'<button type="button" data-plan-cancel="'+esc(p.id)+'" class="plan-remove">Liste streichen (ohne Buchung)</button>':'')+'</article>';
+ }).join('')||'<div class="list-empty">Keine vorbereitete Liste. '+(role==='admin'?'Stelle unter Entnahme oder Holz Artikel zusammen und speichere sie für später.':'Im Büro vorbereitete Listen erscheinen hier.')+'</div>';
+ const done=state.plans.filter(p=>p.status!=='open').sort((a,b)=>(b.finished||'').localeCompare(a.finished||''));
+ el('planDoneWrap').classList.toggle('hidden',!done.length);
+ el('planDone').innerHTML=done.map(p=>'<article class="plan-card"><h3>'+esc(p.title||'Materialliste')+'</h3><p>'+esc(nameCenter(p.center))+' · '+esc(planDateLabel(p.date))+'</p><b>'+ (p.status==='booked'?'Ausgebucht':'Gestrichen')+'</b><p class="small">'+esc(p.finished?new Date(p.finished).toLocaleString('de-AT'):'')+' · '+esc(p.by||'')+'</p>'+(p.status==='booked'?p.lines.map(l=>'<p class="small">'+esc(l.name)+': '+fmt(p.actual?.[l.id]||0)+' '+esc(l.unit)+' (geplant '+fmt(l.qty)+')</p>').join(''):'')+'</article>').join('');
+}
+function savePlan(fromPrepare=false){
+ if(role!=='admin')return;
+ const destination=center(),date=el(fromPrepare?'prepareDate':'planDate').value;
+ if(!destination||!date||!cart.length||cart.some(c=>{const i=item(c.id);return !i||i.retired||!validQty(c.qty,Number.POSITIVE_INFINITY,i)})){result(fromPrepare?'prepareResult':'result','Kostenstelle, Datum und Materialmengen prüfen. Nichts gespeichert.',true);return}
+ const p={id:crypto.randomUUID(),title:el(fromPrepare?'prepareTitle':'planTitle').value.trim(),date,center:destination,note:el(fromPrepare?'prepareNote':'note').value,created:new Date().toISOString(),status:'open',lines:cart.map(c=>({id:c.id,qty:c.qty,name:item(c.id).name,unit:item(c.id).unit}))};
+ state.plans.push(p);cart=[];el('prepareTitle').value='';el('prepareNote').value='';el('prepareDate').value=nextDay();el('prepareResult').classList.add('hidden');el('planTitle').value='';el('note').value='';el('planDate').value=nextDay();persist();activate('plans');result('planResult','Materialliste gespeichert. Bestand unverändert.');
+}
+function bookPlan(id){
+ const p=getPlan(id);if(!p||p.status!=='open'){result('planResult','Diese Liste wurde bereits erledigt.',true);return}
+ const actual={};for(const l of p.lines){const i=item(l.id),v=planActual[p.id]?.[l.id]??l.qty;const q=String(v).trim()===''?NaN:Number(v);if(!Number.isFinite(q)||q<0||(q!==0&&(!i||i.retired||!validQty(q,i.stock,i)))){result('planResult','Mengen/Bestand prüfen. Es wurde nichts gebucht.',true);return}actual[l.id]=q}
+ const take=p.lines.filter(l=>actual[l.id]>0);
+ if(!take.length){result('planResult','Mindestens einen Artikel ausbuchen oder Liste streichen.',true);return}
+ const batchId=crypto.randomUUID(),date=new Date().toISOString();
+ for(const l of take)state.rows.push(makeMovement(item(l.id),actual[l.id],p.center,batchId,date,p.note,p.id));
+ p.status='booked';p.actual=actual;p.finished=date;p.by=actor();p.batchId=batchId;
+ delete planActual[p.id];state.recent[role]=[p.center,...(state.recent[role]||[]).filter(c=>c!==p.center)].slice(0,3);
+ persist();renderAll();result('planResult',take.length+' Artikel auf '+nameCenter(p.center)+' ausgebucht. Liste erledigt.');
+}
+function cancelPlan(id){const p=getPlan(id);if(role!=='admin'||!p||p.status!=='open')return;if(!confirm('Diese vorbereitete Liste streichen? Der Bestand bleibt unverändert.'))return;p.status='cancelled';p.finished=new Date().toISOString();p.by=actor();delete planActual[id];persist();renderAll();result('planResult','Liste gestrichen. Bestand unverändert.')}
+el('savePlan').onclick=()=>savePlan(false);
+el('planDate').value=nextDay();
+el('planList').oninput=e=>{const b=e.target.closest('[data-plan-qty]');if(!b)return;(planActual[b.dataset.planId]??={})[b.dataset.planQty]=b.value;const i=item(b.dataset.planQty),out=b.closest('.plan-line').querySelector('[data-plan-preview]');if(i&&out){const q=Number(b.value),pv=stockPreview(i,q);const invalid=b.value===''||q<0||(q!==0&&!validQty(q,Infinity,i));out.textContent=invalid?'Menge prüfen':pv.text;out.className='stock-preview '+(invalid||pv.bad?'preview-bad':'preview-good')}};
+el('planList').onclick=e=>{const book=e.target.closest('[data-plan-book]'),cancel=e.target.closest('[data-plan-cancel]');if(book)bookPlan(book.dataset.planBook);if(cancel)cancelPlan(cancel.dataset.planCancel)};
+function reversal(r,q,type){
+ r.remaining=roundQty(r.remaining-q);item(r.itemId).stock=roundQty(item(r.itemId).stock+q);
+ state.rows.push({...r,id:crypto.randomUUID(),sourceId:r.id,type,qty:q,billingQty:r.billingFactor?q*r.billingFactor:null,volume:item(r.itemId).volumePerUnit?item(r.itemId).volumePerUnit*q:null,date:new Date().toISOString(),remaining:0,actor:actor()});
+}
+function undo(){
+ const group=lastUndoable();if(!group.length)return;
+ if(!confirm('Letzte Sammelbuchung mit '+group.length+' Artikel(n) auf '+nameCenter(group[0].center)+' vollständig stornieren?'))return;
+ for(const r of group)reversal(r,r.qty,'cancel');persist();renderAll();
+ result(view==='history'?'historyResult':'result','Letzte Buchung storniert. Bestand und Kostenstelle wurden korrigiert.');
+}
+el('items').onclick=e=>{const b=e.target.closest('[data-add]');if(b)add(b.dataset.add)};
+el('favorites').onclick=e=>{const b=e.target.closest('[data-add]');if(b)add(b.dataset.add)};
+el('search').oninput=renderItems;el('woodType').onchange=()=>{el('woodDimension').value='';renderItems()};el('woodDimension').onchange=renderItems;el('woodLength').onchange=renderItems;
+el('scan').onclick=()=>{renderScan();el('scanStatus').textContent='Bereit zum Scannen.';el('scanDialog').showModal()};
+el('closeScan').onclick=()=>{el('scanDialog').close();if(cart.length)result('result',cart.length+' Artikel in der Liste. Bitte Menge und Kostenstelle prüfen.')};
+el('scanItems').onclick=e=>{let b=e.target.closest('[data-scan]');if(b)add(b.dataset.scan,true)};
+el('center').onchange=renderCenter;el('clearCenter').onclick=()=>{el('center').value='';renderCenter();el('center').focus()};
+el('recentCenters').onclick=e=>{let b=e.target.closest('[data-center]');if(b){el('center').value=b.dataset.center;renderCenter()}};
+el('take').onclick=()=>activate('take');el('give').onclick=()=>activate('return');
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>activate(b.dataset.view));
+el('cartRows').onclick=e=>{
+ const b=e.target.closest('[data-remove],[data-step]');if(!b)return;
+ if(b.dataset.remove)cart=cart.filter(c=>c.id!==b.dataset.remove);
+ else {const c=line(b.dataset.id),i=item(c.id),q=roundQty(c.qty+Number(b.dataset.step));if(!validQty(q,i.stock,i))return;c.qty=q}
+ renderCart();renderItems();renderScan();
+};
+el('cartRows').onchange=e=>{
+ const b=e.target.closest('[data-cartqty]');if(!b)return;const c=line(b.dataset.cartqty),q=Number(b.value);
+ if(!validQty(q,item(c.id).stock,item(c.id))){b.value=c.qty;result('result','Ungültige Menge: Stück/Packungen ganzzahlig, Laufmeter und Quadratmeter auf zwei Nachkommastellen; Bestand beachten.',true);return}
+ c.qty=q;renderCart();renderItems();renderScan();
+};
+el('form').onsubmit=e=>{
+ e.preventDefault();const destination=center();
+ if(!cart.length||!destination||cart.some(c=>!item(c.id)||!validQty(c.qty,item(c.id).stock,item(c.id)))){result('result','Entnahmeliste und Kostenstelle prüfen. Nichts gebucht.',true);return}
+ const batchId=crypto.randomUUID(),date=new Date().toISOString(),n=cart.length;
+ for(const c of cart)state.rows.push(makeMovement(item(c.id),c.qty,destination,batchId,date,el('note').value));
+ state.recent[role]=[destination,...(state.recent[role]||[]).filter(c=>c!==destination)].slice(0,3);
+ cart=[];el('note').value='';persist();renderAll();
+ result('result',n+' Artikel gemeinsam auf '+destination.split('|')[1]+' gebucht.');
+};
+el('returns').onclick=e=>{
+ const b=e.target.closest('[data-return]');if(!b)return;
+ const r=state.rows.find(r=>r.id===b.dataset.return),q=Number(el('return-'+r.id).value);
+ if(!allowedReturn(r)||!validQty(q,r.remaining,item(r.itemId))){result('returnResult','Ungültige Rückgabemenge. Bitte Einheit und verfügbare Menge beachten.',true);return}
+ reversal(r,q,'return');persist();renderAll();result('returnResult',fmt(q)+' '+r.unit+' zurückgebucht. Die ursprüngliche Kostenstelle wurde entlastet.');
+};
+el('undo').onclick=undo;el('historyUndo').onclick=undo;
+el('role').onchange=e=>{role=e.target.value;cart=[];planActual={};clearAdminForm();hideResults();el('center').value='';el('note').value='';el('search').value='';el('planTitle').value='';el('planDate').value=nextDay();el('prepareDate').value=nextDay();el('prepareTitle').value='';el('prepareNote').value='';el('prepareSearch').value='';el('prepareSelected').checked=false;el('prepareResult').classList.add('hidden');activate('take')};
+el('reset').onclick=()=>{if(confirm('Alle Beispielbuchungen dieser Testversion zurücksetzen?')){state=fresh();cart=[];planActual={};clearAdminForm();hideResults();el('center').value='';el('search').value='';el('note').value='';persist();activate('take')}};
+el('csv').onclick=()=>{if(role!=='admin')return;const rows=[['Datum','Artikel','Buchungsart','Kostenstelle','Menge','Einheit','Abrechnungsmenge','Abrechnungseinheit','Netto-EUR'],...state.rows.filter(isJobCost).map(r=>[r.date,r.name,labelType(r),nameCenter(r.center),r.qty,r.unit,r.billingQty??r.qty,r.billingUnit??r.unit,Math.round(costSign(r)*movementCost(r)*100)/100])];const s=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\n');const u=URL.createObjectURL(new Blob(['\ufeff'+s],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='materialkosten-test.csv';a.click();URL.revokeObjectURL(u)};
+
+// Admin demonstration only; real security must be enforced by server permissions.
+const localDay=()=>new Date().toLocaleDateString('sv-SE');
+function clearAdminForm(){
+ if(typeof clearSlip==='function')clearSlip();
+ el('purchaseForm').reset();el('laborForm').reset();
+ el('purchaseItem').innerHTML='<option value="">Artikel wählen …</option>';
+ el('directCenter').innerHTML='';el('laborCenter').innerHTML='';
+ el('purchaseCalc').textContent='Artikel, Menge und Nettosumme auswählen.';
+}
+function optionsCopy(target){
+ const v=target.value;target.innerHTML=el('center').innerHTML;target.value=v||'';
+}
+function renderPurchase(){
+ if(role!=='admin')return;
+ const prev=el('purchaseItem').value;
+ el('purchaseItem').innerHTML='<option value="">Artikel wählen …</option>'+liveItems().map(i=>'<option value="'+esc(i.id)+'">'+esc(i.name+' · '+i.unit)+'</option>').join('');
+ el('purchaseItem').value=prev;
+ ['directCenter','laborCenter'].forEach(id=>optionsCopy(el(id)));
+ if(!el('invoiceDate').value)el('invoiceDate').value=localDay();
+ const direct=view==='direct';
+ el('purchaseTitle').textContent=direct?'Direktlieferung zur Baustelle':'Wareneingang';
+ el('purchaseIntro').textContent=direct?'Direktlieferung belastet die gewählte Kostenstelle. Der Lagerbestand bleibt unverändert.':'Lagerzugang anhand einer tatsächlichen Rechnungsposition erfassen. Keine Kostenstelle wird beim Zugang belastet.';
+ el('directCenterWrap').classList.toggle('hidden',!direct);el('directCenter').required=direct;
+ el('purchaseBook').textContent=direct?'Direktlieferung buchen':'Wareneingang buchen';
+ purchasePreview();
+}
+function purchasePreview(){
+ if(role!=='admin')return;
+ const i=item(el('purchaseItem').value);
+ const q=Number(el('purchaseQty').value),net=Number(el('purchaseNet').value);
+ el('purchaseQtyLabel').textContent='Erhaltene Menge ('+(i?i.unit:'Einheit')+') *';
+ if(i){el('purchaseQty').step=minQty(i);el('purchaseQty').min=minQty(i)}
+ if(!i||!validQty(q,1e9,i)||!el('purchaseNet').value||!Number.isFinite(net)||net<0){
+  el('purchaseCalc').textContent='Artikel, Menge und Nettosumme auswählen.';return;
+ }
+ const billQty=billAmount(i,q),billUnit=i.billingUnit||i.unit;
+ el('purchaseCalc').innerHTML='<strong>'+esc(qtyText(i,q))+'</strong> · '+esc(billingFmt(billQty)+' '+billUnit)+' Verrechnungsmenge<br>Rechnungsposition netto: <strong>'+money(net)+'</strong><br>Berechneter EK: <strong>'+money(net/billQty)+' / '+esc(billUnit)+'</strong>';
+}
+['purchaseItem','purchaseQty','purchaseNet'].forEach(id=>el(id).addEventListener('input',purchasePreview));
+el('purchaseForm').onsubmit=e=>{
+ e.preventDefault();if(role!=='admin'||!['receipt','direct'].includes(view))return;
+ const supplier=el('supplier').value.trim(),invoiceNumber=el('invoiceNumber').value.trim(),invoiceLine=el('invoiceLine').value.trim(),invoiceDate=el('invoiceDate').value;
+ const i=item(el('purchaseItem').value),q=Number(el('purchaseQty').value),net=Number(el('purchaseNet').value),direct=view==='direct',destination=direct?el('directCenter').value:'I-LAGERZUGANG|Lagerzugang';
+ const key=[supplier,invoiceNumber,invoiceLine].map(x=>x.toLowerCase().replace(/\s+/g,' ')).join('|');
+ if(!supplier||!invoiceNumber||!invoiceLine||!invoiceDate||!i||i.retired||!validQty(q,1e9,i)||!el('purchaseNet').value||!Number.isFinite(net)||net<0||!destination){result('purchaseResult','Bitte alle Rechnungsdaten, Artikel, Menge und ggf. Kostenstelle prüfen.',true);return}
+ if(state.rows.some(r=>r.invoiceKey===key)){result('purchaseResult','Diese Rechnungsposition wurde bereits gebucht. Es wurde nichts geändert.',true);return}
+ const billingQty=billAmount(i,q),billingRate=net/billingQty,unitPrice=net/q;
+ state.rows.push({id:crypto.randomUUID(),batchId:crypto.randomUUID(),type:direct?'direct':'receipt',itemId:i.id,name:i.name,qty:q,unit:i.unit,center:destination,price:unitPrice,billingUnit:i.billingUnit||i.unit,billingFactor:i.billingFactor||1,billingQty,billingRate,netAmount:net,volume:i.volumePerUnit?i.volumePerUnit*q:null,date:new Date().toISOString(),remaining:0,actor:actor(),supplier,invoiceNumber,invoiceLine,invoiceDate,invoiceKey:key,deliveryNumber:el('deliveryNumber').value.trim(),deliveryDate:el('deliveryDate').value});
+ if(!direct)i.stock=roundQty(i.stock+q);
+ if(el('updatePrice').checked){i.price=unitPrice;if(i.billingUnit)i.billingRate=billingRate;}
+ persist();el('invoiceLine').value='';el('purchaseQty').value='';el('purchaseNet').value='';renderAll();
+ result('purchaseResult',direct?'Direkt auf '+nameCenter(destination)+' gebucht. Lagerbestand unverändert.':'Wareneingang gebucht. Neuer Bestand: '+qtyText(i,i.stock)+'.');
+};
+function calcData(grouped=groupedCosts()){
+ return [...new Set([...Object.keys(grouped),...Object.keys(state.labor)])].map(c=>{
+  const l=state.labor[c]||{hours:0,rate:0};const material=grouped[c]?.cost||0,work=l.hours*l.rate;
+  return {center:c,material,hours:l.hours,rate:l.rate,work,total:material+work};
+ });
+}
+function renderCalc(grouped){
+ const data=calcData(grouped);const total=(k)=>data.reduce((sum,r)=>sum+r[k],0);
+ el('calcMaterial').textContent=money(total('material'));el('calcLabor').textContent=money(total('work'));el('calcTotal').textContent=money(total('total'));
+ el('calcRows').innerHTML=data.map(r=>'<tr><td>'+esc(nameCenter(r.center))+'</td><td class="right">'+money(r.material)+'</td><td class="right">'+fmt(r.hours)+'</td><td class="right">'+money(r.work)+'</td><td class="right"><strong>'+money(r.total)+'</strong></td></tr>').join('')||'<tr><td colspan="5" class="empty">Noch keine Testkosten vorhanden.</td></tr>';
+}
+el('laborCenter').onchange=()=>{const l=state.labor[el('laborCenter').value];el('laborHours').value=l?l.hours:'';el('laborRate').value=l?l.rate:''};
+el('laborForm').onsubmit=e=>{
+ e.preventDefault();if(role!=='admin')return;
+ const c=el('laborCenter').value,h=Number(el('laborHours').value),rate=Number(el('laborRate').value);
+ if(!c||!el('laborHours').value||!el('laborRate').value||!Number.isFinite(h)||!Number.isFinite(rate)||h<0||rate<0){result('laborResult','Kostenstelle, Stunden und Kostensatz prüfen.',true);return}
+ state.labor[c]={hours:h,rate};persist();renderAll();result('laborResult','Teststunden für '+nameCenter(c)+' aktualisiert.');
+};
+el('calcCsv').onclick=()=>{if(role!=='admin')return;const rows=[['Kostenstelle','Material netto','Arbeitsstunden','Kosten/Stunde','Arbeitskosten','Gesamtkosten'],...calcData().map(r=>[nameCenter(r.center),r.material.toFixed(2),r.hours,r.rate,r.work.toFixed(2),r.total.toFixed(2)])];const text=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\n');const u=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='nachkalkulation-test.csv';a.click();URL.revokeObjectURL(u)};
+renderAll();
+</script></body></html>
