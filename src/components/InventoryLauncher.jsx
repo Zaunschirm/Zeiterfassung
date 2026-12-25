@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import warehousePreview from "./WarehousePreview.html?raw";
 
 export function canSeeWarehousePreview(user, role) {
-  return Boolean(user?.id != null && user?.disabled !== true && user?.permissions?.readOnly !== true &&
+  // The existing server permits administrator sign-in even when the owner is excluded from active employee lists.
+  // The owner preview uses authenticated App identity; it contains no live data.
+  return Boolean(user?.id != null && user?.permissions?.readOnly !== true &&
     normalizeRole(role || user?.role) === "admin" && normalizeRole(user?.role) === "admin" &&
     String(user?.name || "").trim().toLowerCase() === "stefan zaunschirm");
 }
@@ -37,7 +39,7 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
         <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
       </aside>}
       <section className="inventory-launcher-frame hbz-card">
-        {showPreview ? <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads" srcDoc={warehousePreview} /> : <iframe key="legacy" title="Lagerverwaltung" src={inventoryUrl} />}
+        {showPreview ? <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads allow-modals" srcDoc={warehousePreview} /> : <iframe key="legacy" title="Lagerverwaltung" src={inventoryUrl} />}
       </section>
       <style>{`
         .inventory-launcher-head {
