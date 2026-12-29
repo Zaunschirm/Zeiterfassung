@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import WarehousePhotoInventory, {parsePhotoInventory} from "./WarehousePhotoInventory.jsx";
 import warehousePreview from "./WarehousePreview.html?raw";
 
 export function canSeeWarehousePreview(user, role) {
@@ -18,6 +19,17 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
   const [previewOpen, setPreviewOpen] = useState(true);
   const canPreview = canSeeWarehousePreview(currentUser, role);
   const showPreview = canPreview && previewOpen;
+  const storageKey = canPreview ? `hbz-photo-inventory-v1:${String(currentUser.id)}` : null;
+  const [inventoryByOwner, setInventoryByOwner] = useState(() => {
+    try {const saved=storageKey && localStorage.getItem(storageKey);return saved ? {[storageKey]:parsePhotoInventory(saved)} : {};} catch {return {};}
+  });
+  const inventory = canPreview ? inventoryByOwner[storageKey] || null : null;
+  const [catalogMode, setCatalogMode] = useState(Boolean(inventory));
+  function updateInventory(data){
+    if(!canPreview || !storageKey)return;
+    if(data){localStorage.setItem(storageKey,JSON.stringify(data));setInventoryByOwner(prev=>({...prev,[storageKey]:data}));}
+    else{localStorage.removeItem(storageKey);setInventoryByOwner(prev=>({...prev,[storageKey]:null}));}
+  }
   const inventoryUrl = `/lagerverwaltung/index.html?role=${encodeURIComponent(resolvedRole)}`;
 
   return (
@@ -34,13 +46,14 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
         </div>
       </header>
       {showPreview && <aside className="hbz-card inventory-preview-notice" role="status">
-        <strong>Vorschau · ausschließlich fiktive Testdaten</strong>
-        <span>Keine echten Buchungen. Beim Verlassen wird der Test zurückgesetzt. Die bisherige Lagerverwaltung bleibt unverändert.</span>
+        <strong>Vorschau · keine echten Buchungen</strong>
+        <span>Keine echten Buchungen. Die Simulation wird beim Verlassen zurückgesetzt. Die private Inventur-Prüfliste bleibt auf diesem Gerät. Die bisherige Lagerverwaltung bleibt unverändert.</span>
         <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
       </aside>}
-      <section className="inventory-launcher-frame hbz-card">
+      {showPreview && <div className="inventory-launcher-actions" style={{marginBottom:12}}><button type="button" className={`hbz-btn ${catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(true)}>Inventurliste aus Fotos{inventory?` (${inventory.rows.length})`:''}</button><button type="button" className={`hbz-btn ${!catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(false)}>Buchungs-Testansicht</button></div>}
+      {showPreview && catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <section className="inventory-launcher-frame hbz-card">
         {showPreview ? <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads allow-modals" srcDoc={warehousePreview} /> : <iframe key="legacy" title="Lagerverwaltung" src={inventoryUrl} />}
-      </section>
+      </section>}
       <style>{`
         .inventory-launcher-head {
           display: flex;
