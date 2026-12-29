@@ -2,22 +2,31 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import InventoryLauncher, {canSeeWarehousePreview} from './InventoryLauncher.jsx';
+import {CentralStockLabel} from './WarehouseCentralCatalog.jsx';
 const owner={id:1,role:'admin',name:'Stefan Zaunschirm',disabled:true,active:false,permissions:{}};
-describe('owner-only isolated warehouse preview',()=>{
- it('opens preview for the admin owner even when excluded from active employees',()=>{
+describe('central warehouse and private backup',()=>{
+ it('starts on central catalog for owner and preserves private review and backup',()=>{
    const markup=renderToStaticMarkup(<InventoryLauncher currentUser={owner} role="admin"/>);
-   expect(markup).toContain('Neue Lagerverwaltung – Testversion');
-   expect(markup).toContain('sandbox="allow-scripts allow-downloads allow-modals"');
-   expect(markup).toContain('Keine echten Buchungen');
-   expect(markup).toContain('Zur bisherigen Lagerverwaltung');
+   expect(canSeeWarehousePreview(owner,'admin')).toBe(true);
+   expect(markup).toContain('Zentraler Lagerbestand');
+   expect(markup).toContain('Private Prüf- und Testansicht');
+   expect(markup).toContain('Lokale Altdaten sichern');
    expect(markup).not.toContain('src="/lagerverwaltung/index.html');
+   expect(markup).not.toContain('Neue Lagerverwaltung – Testversion');
  });
- it('keeps existing view for employees, unrelated admin, and read-only identity',()=>{
+ it('never exposes private review or legacy data export to other identities',()=>{
    for(const user of [{id:2,role:'mitarbeiter',name:'Test Employee'},{id:3,role:'admin',name:'Other Admin'},{...owner,permissions:{readOnly:true}},{...owner,role:"mitarbeiter"},null]){
      expect(canSeeWarehousePreview(user,user?.role)).toBe(false);
      const markup=renderToStaticMarkup(<InventoryLauncher currentUser={user} role={user?.role}/>);
-     expect(markup).toContain('src="/lagerverwaltung/index.html');
-     expect(markup).not.toContain('Neue Lagerverwaltung – Testversion');
+     expect(markup).toContain('Zentraler Lagerbestand');
+     expect(markup).not.toContain('Lokale Altdaten sichern');
+     expect(markup).not.toContain('Private Prüf- und Testansicht');
    }
+ });
+ it('distinguishes open counts from confirmed zero and uses correct unit',()=>{
+   expect(renderToStaticMarkup(<CentralStockLabel item={{stock:null,stock_unit:"piece"}}/>)).toContain('Offen');
+   expect(renderToStaticMarkup(<CentralStockLabel item={{stock:0,stock_unit:"piece"}}/>)).toContain('0 Stk');
+   expect(renderToStaticMarkup(<CentralStockLabel item={{stock:25,stock_unit:"piece"}}/>)).toContain('25 Stk');
+   expect(renderToStaticMarkup(<CentralStockLabel item={{stock:375,stock_unit:"m2"}}/>)).toContain('375 m²');
  });
 });

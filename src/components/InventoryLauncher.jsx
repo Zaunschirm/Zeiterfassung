@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import WarehouseCentralCatalog from "./WarehouseCentralCatalog.jsx";
 import WarehousePhotoInventory, {parsePhotoInventory} from "./WarehousePhotoInventory.jsx";
 import warehousePreview from "./WarehousePreview.html?raw";
 
@@ -15,8 +16,7 @@ function normalizeRole(role) {
 }
 
 export default function InventoryLauncher({ currentUser = null, role = "mitarbeiter" }) {
-  const resolvedRole = normalizeRole(role || currentUser?.role);
-  const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const canPreview = canSeeWarehousePreview(currentUser, role);
   const showPreview = canPreview && previewOpen;
   const storageKey = canPreview ? `hbz-photo-inventory-v1:${String(currentUser.id)}` : null;
@@ -30,7 +30,13 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
     if(data){localStorage.setItem(storageKey,JSON.stringify(data));setInventoryByOwner(prev=>({...prev,[storageKey]:data}));}
     else{localStorage.removeItem(storageKey);setInventoryByOwner(prev=>({...prev,[storageKey]:null}));}
   }
-  const inventoryUrl = `/lagerverwaltung/index.html?role=${encodeURIComponent(resolvedRole)}`;
+  function downloadLegacyBackup(){
+    const keys=["lagererfassung-items-v1","lagererfassung-history-v1","lagererfassung-wood-v1"];
+    const values=Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]));
+    const blob=new Blob([JSON.stringify({format:"hbz-local-warehouse-backup",date:new Date().toISOString(),values},null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="Lager-Altdaten-Sicherung.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
 
   return (
     <main className="hbz-container inventory-launcher">
@@ -41,18 +47,18 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
           <p>Materialien, Befestigungsmittel, QR-/Barcode und Buchungen als eigener Bereich.</p>
         </div>
         <div className="inventory-launcher-actions">
-          {canPreview && <button type="button" className="hbz-btn hbz-btn-primary" onClick={() => setPreviewOpen(open => !open)}>{showPreview ? "Zur bisherigen Lagerverwaltung" : "Neue Lagerverwaltung testen"}</button>}
-          {!showPreview && <a className="hbz-btn" href={inventoryUrl} target="_blank" rel="noreferrer">Separat öffnen</a>}
+          {canPreview && <button type="button" className="hbz-btn hbz-btn-primary" onClick={() => setPreviewOpen(open => !open)}>{showPreview ? "Zum zentralen Lager" : "Private Prüf- und Testansicht"}</button>}
+          {canPreview && <button className="hbz-btn" onClick={downloadLegacyBackup}>Lokale Altdaten sichern</button>}
         </div>
       </header>
       {showPreview && <aside className="hbz-card inventory-preview-notice" role="status">
         <strong>Vorschau · keine echten Buchungen</strong>
-        <span>Keine echten Buchungen. Die Simulation wird beim Verlassen zurückgesetzt. Die private Inventur-Prüfliste bleibt auf diesem Gerät. Die bisherige Lagerverwaltung bleibt unverändert.</span>
+        <span>Keine echten Buchungen. Die Simulation wird beim Verlassen zurückgesetzt. Die private Inventur-Prüfliste bleibt auf diesem Gerät. Die bisherigen lokalen Lagerdaten bleiben unangetastet und können gesichert werden.</span>
         <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
       </aside>}
       {showPreview && <div className="inventory-launcher-actions" style={{marginBottom:12}}><button type="button" className={`hbz-btn ${catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(true)}>Inventurliste aus Fotos{inventory?` (${inventory.rows.length})`:''}</button><button type="button" className={`hbz-btn ${!catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(false)}>Buchungs-Testansicht</button></div>}
-      {showPreview && catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <section className="inventory-launcher-frame hbz-card">
-        {showPreview ? <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads allow-modals" srcDoc={warehousePreview} /> : <iframe key="legacy" title="Lagerverwaltung" src={inventoryUrl} />}
+      {!showPreview ? <WarehouseCentralCatalog currentUser={currentUser}/> : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <section className="inventory-launcher-frame hbz-card">
+        <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads allow-modals" srcDoc={warehousePreview} />
       </section>}
       <style>{`
         .inventory-launcher-head {
