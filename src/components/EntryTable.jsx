@@ -1,3 +1,4 @@
+import TimeEntryNote, { ReconstructedTimeBadge } from "./TimeEntryNote.jsx";
 import React, { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getWeatherFinalLabel } from "../utils/weather";
@@ -204,7 +205,7 @@ export default function EntryTable({ date, currentUser = null, isAdmin = false }
 
               return (
                 <tr key={r.id}>
-                  <td>{r.employee_name || r.employee_id}</td>
+                  <td>{r.employee_name || r.employee_id}<ReconstructedTimeBadge entry={r} /></td>
                   <td>{r.project_name || r.project_code || r.project_id || "—"}</td>
                   <td style={{ textAlign: "center" }}>
                     {abs.type ? (
@@ -221,7 +222,7 @@ export default function EntryTable({ date, currentUser = null, isAdmin = false }
                   <td style={{ textAlign: "right" }}>{getTravel(r)} min</td>
                   <td>{getWeatherFinalLabel(r) || "—"}</td>
                   <td style={{ textAlign: "center" }}>{formatTemp(r.temperature)}</td>
-                  <td>{abs.clean || ""}</td>
+                  <td><TimeEntryNote entry={r} note={abs.clean} /></td>
                   <td style={{ textAlign: "right" }}>
                     {isAdmin && (
                       <button

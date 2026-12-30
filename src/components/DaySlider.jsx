@@ -1,3 +1,5 @@
+import TimeEntryNote, { ReconstructedTimeBadge } from "./TimeEntryNote.jsx";
+import { isReconstructedTimeEntry } from "../utils/reconstructedTime";
 import { isEmployedOn, hasEmploymentInRange } from "../utils/employment";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -2355,7 +2357,7 @@ onClick={applySonderurlaubDefaults}
                       const ot = Math.max(hrs - 9, 0);
                         return (
                           <tr key={r.id}>
-                            <td>{r.employee_name || r.employee_id}</td>
+                            <td>{r.employee_name || r.employee_id}<ReconstructedTimeBadge entry={r} /></td>
                             <td>{r.project_name || "—"}</td>
                             <td className="num">{toHM(start)}</td>
                             <td className="num">{toHM(end)}</td>
@@ -2367,7 +2369,7 @@ onClick={applySonderurlaubDefaults}
                             <td className="num">{hrs.toFixed(2)}</td>
                             <td className="num">{ot.toFixed(2)}</td>
                             <td>{getWeatherFinalLabel(r) || "—"}</td>
-                            <td>{r.note || ""}</td>
+                            <td><TimeEntryNote entry={r} /></td>
                             <td className="num">
                               {isAdmin || canEditEntry(r) || canDeleteEntry(r) ? (
                                 <div className="month-action-group">
@@ -2430,7 +2432,7 @@ onClick={applySonderurlaubDefaults}
                           <div>
                             <div className="month-card-date">{date}</div>
                             <div className="month-card-emp">
-                              {r.employee_name || r.employee_id}
+                              {r.employee_name || r.employee_id}<ReconstructedTimeBadge entry={r} />
                             </div>
                           </div>
                           <div className="month-card-hours">
@@ -2461,9 +2463,9 @@ onClick={applySonderurlaubDefaults}
                           <strong>Wetter:</strong> {getWeatherFinalLabel(r) || "—"}
                         </div>
 
-                        {r.note && (
+                        {r.note && !isReconstructedTimeEntry(r) && (
                           <div className="month-card-row">
-                            <strong>Notiz:</strong> {r.note}
+                            <strong>Notiz:</strong> <TimeEntryNote entry={r} />
                           </div>
                         )}
 

@@ -1,3 +1,4 @@
+import TimeEntryNote, { ReconstructedTimeBadge } from "./TimeEntryNote.jsx";
 import { payrollMonthlyAbsences, payrollVacationHours, payrollVacationLabel } from "../utils/payrollMonthlyAbsences";
 import { hasEmploymentInRange, isEmployedOn, formatEmploymentPeriods } from "../utils/employment";
 import React, { useEffect, useMemo, useState } from "react";
@@ -3770,7 +3771,7 @@ export default function MonthlyOverview() {
                           return (
                             <tr key={`${r.id}-${r.work_date}`}>
                               <td>{r.work_date}</td>
-                              <td>{r.employee_name}</td>
+                              <td>{r.employee_name}<ReconstructedTimeBadge entry={r} /></td>
                               <td>{r.project_name || "—"}</td>
                               <td className="num">{toHM(start)}</td>
                               <td className="num">{toHM(end)}</td>
@@ -3780,7 +3781,7 @@ export default function MonthlyOverview() {
                               <td className="num">{isBadWeatherRow(r) ? "Ja" : "—"}</td>
                               <td className="num">{hrs.toFixed(2)}</td>
                               <td className="num">{ot.toFixed(2)}</td>
-                              <td>{r.note || ""}</td>
+                              <td><TimeEntryNote entry={r} /></td>
                               <td className="num">
                                 {isManager ? (
                                   <div className="month-action-group">
@@ -3828,7 +3829,7 @@ export default function MonthlyOverview() {
                           <div className="month-card-header">
                             <div>
                               <div className="month-card-date">{r.work_date}</div>
-                              <div className="month-card-emp">{r.employee_name}</div>
+                              <div className="month-card-emp">{r.employee_name}<ReconstructedTimeBadge entry={r} /></div>
                             </div>
                             <div className="month-card-hours">
                               <div className="month-card-mainhrs">
@@ -3852,9 +3853,9 @@ export default function MonthlyOverview() {
                             {parsePrivatePkwKm(r.private_pkw_km) > 0 ? <span>Privat-PKW: {formatPrivatePkwKm(r.private_pkw_km)}</span> : null}
                           </div>
 
-                          {r.note && (
+                          {r.note && !isReconstructedTimeEntry(r) && (
                             <div className="month-card-row">
-                              <strong>Notiz:</strong> {r.note}
+                              <strong>Notiz:</strong> <TimeEntryNote entry={r} />
                             </div>
                           )}
 
