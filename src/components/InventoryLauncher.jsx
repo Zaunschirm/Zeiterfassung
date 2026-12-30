@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import WarehouseCentralCatalog from "./WarehouseCentralCatalog.jsx";
 import WarehousePhotoInventory, {parsePhotoInventory} from "./WarehousePhotoInventory.jsx";
-import warehousePreview from "./WarehousePreview.html?raw";
+import WarehouseBookingPreview from "./WarehouseBookingPreview.jsx";
 
 export function canSeeWarehousePreview(user, role) {
   // The existing server permits administrator sign-in even when the owner is excluded from active employee lists.
@@ -53,13 +53,11 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
       </header>
       {showPreview && <aside className="hbz-card inventory-preview-notice" role="status">
         <strong>Vorschau · keine echten Buchungen</strong>
-        <span>Keine echten Buchungen. Die Simulation wird beim Verlassen zurückgesetzt. Die private Inventur-Prüfliste bleibt auf diesem Gerät. Die bisherigen lokalen Lagerdaten bleiben unangetastet und können gesichert werden.</span>
+        <span>Echte Kostenstellen, simulierte Bestände und Buchungen. Die Simulation wird beim Verlassen zurückgesetzt. Die private Inventur-Prüfliste bleibt auf diesem Gerät. Die bisherigen lokalen Lagerdaten bleiben unangetastet und können gesichert werden.</span>
         <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
       </aside>}
       {showPreview && <div className="inventory-launcher-actions" style={{marginBottom:12}}><button type="button" className={`hbz-btn ${catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(true)}>Inventurliste aus Fotos{inventory?` (${inventory.rows.length})`:''}</button><button type="button" className={`hbz-btn ${!catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(false)}>Buchungs-Testansicht</button></div>}
-      {!showPreview ? <WarehouseCentralCatalog currentUser={currentUser}/> : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <section className="inventory-launcher-frame hbz-card">
-        <iframe key="preview" title="Neue Lagerverwaltung – Testversion" sandbox="allow-scripts allow-downloads allow-modals" srcDoc={warehousePreview} />
-      </section>}
+      {!showPreview ? <WarehouseCentralCatalog currentUser={currentUser}/> : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <WarehouseBookingPreview key={String(currentUser.id)} currentUser={currentUser}/>}
       <style>{`
         .inventory-launcher-head {
           display: flex;
