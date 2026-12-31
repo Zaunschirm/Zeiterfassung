@@ -18,7 +18,7 @@ const units=["pack","piece","roll","cartridge","lfm","m2","m3","kg","bucket"];
 const keyFor=(action,payload)=>JSON.stringify([action,payload]);
 async function requestStorageKey(userId,key){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(userId)+":"+key));return "hbz-wh-retry:"+Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,"0")).join("")}
 const labelKind={issue:"Entnahme",return:"Rückgabe",receipt:"Wareneingang",direct:"Direktlieferung",opening:"Anfangsbestand"};
-const wood=i=>/^(kvh|bsh|holz|schnittholz|latten?|staffel[n]?|glattkantbretter|nut.?und.?feder|n\+f|rauschalung|rauhschalung|platten?)\b/i.test(i.category);
+const wood=i=>/^(kvh|bsh|holz|schnittholz|latten?|staffel[n]?|glattkantbretter|nut.?und.?feder|n\+f|rauschalung|rauhschalung|platten?)\b/i.test(i.category)||(/^Ergänzungen \/ Holz, Baustoffe und Zubehör$/i.test(i.category)&&/^(OSB\b|Nut-und-Feder-Schalung\b|Lärchenlatten\b|Fichten-Dachlatten\b|Fichtenstaffel\b|Fichte-Glattkantbretter\b|Fichten-Rauschalung\b)/i.test(i.name));
 const rpc=async(name,args={})=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data};
 const safeNumber=x=>Number(String(x).replace(",","."));
 const typeErr=e=>e?.code==="23514"?"Bestand oder Menge passt nicht. Es wurde nichts gebucht.":e?.code==="23505"?"Bereits erfasst. Keine doppelte Buchung.":e?.code==="42501"?"Keine Berechtigung.":(e?.message||"Verbindung fehlgeschlagen.");
