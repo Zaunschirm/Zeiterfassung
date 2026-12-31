@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import WarehouseCentral from "./WarehouseCentral.jsx";
 import WarehouseCentralCatalog from "./WarehouseCentralCatalog.jsx";
 import WarehousePhotoInventory, {parsePhotoInventory} from "./WarehousePhotoInventory.jsx";
 import WarehouseBookingPreview from "./WarehouseBookingPreview.jsx";
@@ -17,6 +18,8 @@ function normalizeRole(role) {
 
 export default function InventoryLauncher({ currentUser = null, role = "mitarbeiter" }) {
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const canBook = Boolean(currentUser?.id != null && currentUser?.permissions?.readOnly !== true && (["mitarbeiter","teamleiter"].includes(normalizeRole(role)) || canSeeWarehousePreview(currentUser,role)));
   const canPreview = canSeeWarehousePreview(currentUser, role);
   const showPreview = canPreview && previewOpen;
   const storageKey = canPreview ? `hbz-photo-inventory-v1:${String(currentUser.id)}` : null;
@@ -51,13 +54,14 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
           {canPreview && <button className="hbz-btn" onClick={downloadLegacyBackup}>Lokale Altdaten sichern</button>}
         </div>
       </header>
+      {!showPreview && canBook && <div className="inventory-launcher-actions" style={{marginBottom:12}}><button type="button" className={`hbz-btn ${!bookingOpen?"hbz-btn-primary":""}`} onClick={()=>setBookingOpen(false)}>Lagerbestand / Preise</button><button type="button" className={`hbz-btn ${bookingOpen?"hbz-btn-primary":""}`} onClick={()=>setBookingOpen(true)}>Entnahme / Rückgabe buchen</button></div>}
       {showPreview && <aside className="hbz-card inventory-preview-notice" role="status">
         <strong>Vorschau · keine echten Buchungen</strong>
         <span>Echte Kostenstellen, simulierte Bestände und Buchungen. Die Simulation wird beim Verlassen zurückgesetzt. Die private Inventur-Prüfliste bleibt auf diesem Gerät. Die bisherigen lokalen Lagerdaten bleiben unangetastet und können gesichert werden.</span>
         <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
       </aside>}
       {showPreview && <div className="inventory-launcher-actions" style={{marginBottom:12}}><button type="button" className={`hbz-btn ${catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(true)}>Inventurliste aus Fotos{inventory?` (${inventory.rows.length})`:''}</button><button type="button" className={`hbz-btn ${!catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(false)}>Buchungs-Testansicht</button></div>}
-      {!showPreview ? <WarehouseCentralCatalog currentUser={currentUser}/> : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <WarehouseBookingPreview key={String(currentUser.id)} currentUser={currentUser}/>}
+      {!showPreview ? (canBook&&bookingOpen?<WarehouseCentral key={String(currentUser.id)} currentUser={currentUser} coreOnly/>:<WarehouseCentralCatalog currentUser={currentUser}/>) : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <WarehouseBookingPreview key={String(currentUser.id)} currentUser={currentUser}/>}
       <style>{`
         .inventory-launcher-head {
           display: flex;

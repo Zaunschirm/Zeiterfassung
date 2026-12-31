@@ -1,0 +1,22 @@
+import React,{useEffect,useRef,useState} from "react";
+import {parseWarehouseSlip} from "../lib/warehouseSlip";
+import {unitLabel} from "../lib/warehouseCentral";
+const ocrRoot="/lager-central/ocr/";
+let library;
+const loadOCR=()=>library??=(new Promise((resolve,reject)=>{if(window.Tesseract)return resolve(window.Tesseract);const s=document.createElement("script");s.src=ocrRoot+"tesseract.min.js";s.onload=()=>resolve(window.Tesseract);s.onerror=()=>{library=null;reject(Error("OCR nicht verfügbar"))};document.head.appendChild(s)}));
+export default function WarehouseSlipReader({items,onApply}){
+ const [photo,setPhoto]=useState(""),[status,setStatus]=useState(""),[text,setText]=useState(""),[parsed,setParsed]=useState(null);
+ const ref=useRef({token:0,worker:null,url:""});const dataRef=useRef(items);dataRef.current=items;
+ function clear(){ref.current.token++;if(ref.current.worker)ref.current.worker.terminate().catch(()=>{});ref.current.worker=null;if(ref.current.url)URL.revokeObjectURL(ref.current.url);ref.current.url="";setPhoto("");setStatus("");setText("");setParsed(null)}
+ useEffect(()=>()=>{ref.current.token++;if(ref.current.worker)ref.current.worker.terminate().catch(()=>{});if(ref.current.url)URL.revokeObjectURL(ref.current.url)},[]);
+ async function scan(file){if(!file)return;clear();const token=ref.current.token;if(!file.type.startsWith("image/")||file.size>20*1024*1024){setStatus("Bitte JPG/PNG bis 20 MB auswählen.");return}const url=URL.createObjectURL(file);ref.current.url=url;setPhoto(url);setStatus("Texterkennung läuft lokal …");
+  try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement("canvas");canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const T=await loadOCR();const path=p=>new URL(ocrRoot+p,window.location.origin).href;
+   const worker=await T.createWorker("deu",1,{workerPath:path("worker.min.js"),corePath:path("tesseract-core-lstm.wasm.js"),langPath:path(""),workerBlobURL:false,cacheMethod:"none",logger:m=>{if(ref.current.token===token&&m.status==="recognizing text")setStatus("Text wird erkannt … "+Math.round(m.progress*100)+" %")}});
+   if(ref.current.token!==token){await worker.terminate();return}
+   ref.current.worker=worker;const out=await worker.recognize(canvas);if(ref.current.token!==token)return;const t=out.data.text||"";setText(t);setParsed(parseWarehouseSlip(t,dataRef.current));setStatus("Erkannt – Angaben und Mengen am Original prüfen.");
+  }catch{if(ref.current.token===token)setStatus("Foto konnte nicht ausgelesen werden. Scharfes JPG/PNG versuchen oder manuell erfassen.")}
+  finally{if(ref.current.token===token&&ref.current.worker){const w=ref.current.worker;ref.current.worker=null;await w.terminate().catch(()=>{})}}
+ }
+ return <div className="wh-ocr"><h3>Lieferschein fotografieren und prüfen</h3><div className="wh-inline"><label>Foto aufnehmen<input type="file" accept="image/*" capture="environment" onChange={e=>scan(e.target.files?.[0])}/></label><label>Foto auswählen<input type="file" accept="image/*" onChange={e=>scan(e.target.files?.[0])}/></label><button type="button" onClick={clear}>Foto entfernen</button></div><p role="status">{status}</p>{photo&&<img alt="Lieferscheinfoto zur Kontrolle" src={photo}/>}<label>OCR-Text (editierbar)<textarea rows="4" value={text} onChange={e=>setText(e.target.value)}/></label><button type="button" onClick={()=>setParsed(parseWarehouseSlip(text,items))}>Text auswerten</button>{parsed&&<><p>Lieferant: {parsed.supplier||"prüfen"} · LS: {parsed.ref||"prüfen"} · Datum: {parsed.date||"prüfen"}</p>{parsed.rows.map((r,n)=><article key={n}><p>{r.raw}</p><b>{r.itemId&&r.qty!=null?"Menge vorgeschlagen: "+r.qty+" "+(items.find(i=>i.id===r.itemId)?.stock_unit==="pack"&&r.qty===1?"Packung":unitLabel(items.find(i=>i.id===r.itemId)?.stock_unit)||"")+(r.native?" (Beleg: "+r.native+")":""):"Artikel oder Menge nicht eindeutig – prüfen"}</b><button type="button" onClick={()=>onApply(parsed,r,n)}>Als Entwurf übernehmen</button></article>)}{!parsed.rows.length&&<button type="button" onClick={()=>onApply(parsed,null,-1)}>Lieferdaten übernehmen</button>}<small>Foto bleibt lokal, keine automatische Buchung. Rechnungsposition separat abgleichen.</small></>}</div>;
+}

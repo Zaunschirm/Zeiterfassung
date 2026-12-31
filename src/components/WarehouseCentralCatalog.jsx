@@ -54,7 +54,7 @@ export default function WarehouseCentralCatalog({currentUser}) {
   const priceShown=useMemo(()=>{const ids=new Set(shown.map(x=>x.id));return priceRows.filter(x=>ids.has(x.id)&&(!priceFilter||(priceFilter==="open"?priceFor(x)===null:priceFor(x)!==null)));},[shown,priceRows,priceFilter]);
   return <section className="hbz-card" style={{padding:16}}>
     <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap",justifyContent:"space-between"}}>
-      <div><h2 style={{margin:0}}>Zentraler Lagerbestand</h2><p style={{margin:"4px 0",color:"#6f6259"}}>Gemeinsamer Bestand · Inventur 29.12.2026 · Buchungen vorerst gesperrt</p></div>
+      <div><h2 style={{margin:0}}>Zentraler Lagerbestand</h2><p style={{margin:"4px 0",color:"#6f6259"}}>Gemeinsamer Bestand · Inventur 29.12.2026 · Entnahme und Rückgabe zentral</p></div>
       <button className="hbz-btn" onClick={()=>setReload(n=>n+1)}>Aktualisieren</button>
     </div>
     {mayAskOwner&&privateError&&<p role="alert" style={{color:"#a12d25"}}>Admin-Preise: {privateError}</p>}
@@ -64,7 +64,7 @@ export default function WarehouseCentralCatalog({currentUser}) {
     {rows!==null&&<>
       <p role="status" style={{fontWeight:600}}>{rows.length} Artikel · {rows.filter(r=>r.stock!=null).length} bestätigt · {rows.filter(r=>r.stock==null).length} offen {updated&&<small> · Stand {updated.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}</small>}</p>
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
-        <input aria-label="Artikel suchen" placeholder="Artikel oder Maße suchen" value={query} onChange={e=>setQuery(e.target.value)} style={{flex:"1 1 200px",padding:10,border:"1px solid #d5ccc3",borderRadius:8,minWidth:0}}/>
+        <input autoCorrect="off" autoCapitalize="none" spellCheck={false} aria-label="Artikel suchen" placeholder="Artikel oder Maße suchen" value={query} onChange={e=>setQuery(e.target.value)} style={{flex:"1 1 200px",padding:10,border:"1px solid #d5ccc3",borderRadius:8,minWidth:0}}/>
         <select aria-label="Kategorie" value={category} onChange={e=>setCategory(e.target.value)} style={{maxWidth:"100%",padding:8,borderRadius:8}}><option value="">Alle Kategorien</option>{categories.map(c=><option key={c}>{c}</option>)}</select>
         <select aria-label="Bestandsfilter" value={filter} onChange={e=>setFilter(e.target.value)} style={{padding:8,borderRadius:8}}><option value="">Alle Bestände</option><option value="positive">Auf Lager</option><option value="zero">Bestand 0</option><option value="open">Noch offen</option></select>
       {effectiveTab!=="stock"&&<select aria-label="Preisfilter" value={priceFilter} onChange={e=>setPriceFilter(e.target.value)} style={{padding:8,borderRadius:8}}><option value="">Alle Preise</option><option value="open">Preis offen</option><option value="priced">Preis vorhanden</option></select>}
