@@ -10,8 +10,9 @@ describe('central warehouse and private backup',()=>{
    expect(canSeeWarehousePreview(owner,'admin')).toBe(true);
    expect(markup).toContain('Gemeinsamer Lagerbestand');
    expect(markup).toContain('Private Prüf- und Testansicht');
-   for(const label of ['Entnahme','Rückgabe','Holz','Lagerbestand','Buchungen'])expect(markup).toContain(label);
+   for(const label of ['Entnahme','Rückgabe','Lagerbestand','Buchungen'])expect(markup).toContain(label);
    expect(markup).toContain('Admin · Verwaltung');
+   expect(markup).not.toContain('<b>Holz</b>');
    expect(markup).toContain('Lokale Altdaten sichern');
    expect(markup).not.toContain('src="/lagerverwaltung/index.html');
    expect(markup).not.toContain('Neue Lagerverwaltung – Testversion');
