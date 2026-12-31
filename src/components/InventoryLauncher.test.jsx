@@ -5,12 +5,13 @@ import InventoryLauncher, {canSeeWarehousePreview} from './InventoryLauncher.jsx
 import {CentralStockLabel} from './WarehouseCentralCatalog.jsx';
 const owner={id:1,role:'admin',name:'Stefan Zaunschirm',disabled:true,active:false,permissions:{}};
 describe('central warehouse and private backup',()=>{
- it('starts on central catalog for owner and preserves private review and backup',()=>{
+ it('starts on direct warehouse dashboard and preserves private review and backup',()=>{
    const markup=renderToStaticMarkup(<InventoryLauncher currentUser={owner} role="admin"/>);
    expect(canSeeWarehousePreview(owner,'admin')).toBe(true);
-   expect(markup).toContain('Zentraler Lagerbestand');
+   expect(markup).toContain('Gemeinsamer Lagerbestand');
    expect(markup).toContain('Private Prüf- und Testansicht');
-   expect(markup).toContain('Entnahme / Rückgabe buchen');
+   for(const label of ['Entnahme','Rückgabe','Holz','Lagerbestand','Buchungen'])expect(markup).toContain(label);
+   expect(markup).toContain('Admin · Verwaltung');
    expect(markup).toContain('Lokale Altdaten sichern');
    expect(markup).not.toContain('src="/lagerverwaltung/index.html');
    expect(markup).not.toContain('Neue Lagerverwaltung – Testversion');
@@ -19,10 +20,16 @@ describe('central warehouse and private backup',()=>{
    for(const user of [{id:2,role:'mitarbeiter',name:'Test Employee'},{id:3,role:'admin',name:'Other Admin'},{...owner,permissions:{readOnly:true}},{...owner,role:"mitarbeiter"},null]){
      expect(canSeeWarehousePreview(user,user?.role)).toBe(false);
      const markup=renderToStaticMarkup(<InventoryLauncher currentUser={user} role={user?.role}/>);
-     expect(markup).toContain('Zentraler Lagerbestand');
+     expect(markup).toContain('Gemeinsamer Lagerbestand');
      expect(markup).not.toContain('Lokale Altdaten sichern');
      expect(markup).not.toContain('Private Prüf- und Testansicht');
    }
+ });
+ it('gives employees exactly the two booking shortcuts, hiding prices and history',()=>{
+   const markup=renderToStaticMarkup(<InventoryLauncher currentUser={{id:2,role:'mitarbeiter',name:'Mitarbeiter'}} role="mitarbeiter"/>);
+   expect(markup.match(/class="inventory-shortcut /g)).toHaveLength(2);
+   expect(markup).toContain('<b>Entnahme</b>');expect(markup).toContain('<b>Rückgabe</b>');
+   expect(markup).not.toContain('<b>Holz</b>');expect(markup).not.toContain('<b>Buchungen</b>');expect(markup).not.toContain('Admin · Verwaltung');
  });
  it('distinguishes open counts from confirmed zero and uses correct unit',()=>{
    expect(renderToStaticMarkup(<CentralStockLabel item={{stock:null,stock_unit:"piece"}}/>)).toContain('Offen');
