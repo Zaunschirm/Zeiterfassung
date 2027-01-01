@@ -12,6 +12,7 @@ describe('central warehouse and private backup',()=>{
    expect(markup).toContain('Private Prüf- und Testansicht');
    for(const label of ['Entnahme','Rückgabe','Lagerbestand','Buchungen'])expect(markup).toContain(label);
    expect(markup).toContain('Admin · Verwaltung');
+   expect(markup).toContain('QR-Etiketten drucken');
    expect(markup).not.toContain('<b>Holz</b>');
    expect(markup).toContain('Lokale Altdaten sichern');
    expect(markup).not.toContain('src="/lagerverwaltung/index.html');
@@ -24,6 +25,7 @@ describe('central warehouse and private backup',()=>{
      expect(markup).toContain('Gemeinsamer Lagerbestand');
      expect(markup).not.toContain('Lokale Altdaten sichern');
      expect(markup).not.toContain('Private Prüf- und Testansicht');
+     expect(markup).not.toContain('QR-Etiketten drucken');
    }
  });
  it('gives employees exactly the two booking shortcuts, hiding prices and history',()=>{

@@ -3,6 +3,7 @@ import WarehouseCentral from "./WarehouseCentral.jsx";
 import WarehouseCentralCatalog from "./WarehouseCentralCatalog.jsx";
 import WarehousePhotoInventory, {parsePhotoInventory} from "./WarehousePhotoInventory.jsx";
 import WarehouseBookingPreview from "./WarehouseBookingPreview.jsx";
+import WarehouseLabelPanel from "./WarehouseLabelPanel.jsx";
 
 export function canSeeWarehousePreview(user, role) {
   // The existing server permits administrator sign-in even when the owner is excluded from active employee lists.
@@ -59,7 +60,7 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
         {sections.map(s=><button type="button" key={s.id} aria-pressed={view===s.id} className={`inventory-shortcut ${s.id===view?"is-selected":""}`} onClick={()=>setView(s.id)}><span aria-hidden="true" className="inventory-shortcut-icon">{s.symbol}</span><b>{s.label}</b>{view==="home"&&<small>{s.note}</small>}</button>)}
       </nav>}
       {!showPreview&&canPreview&&view!=="home"&&<button type="button" className="inventory-home-link" onClick={()=>setView("home")}>‹ Lagerübersicht</button>}
-      {!showPreview&&canPreview&&view==="home"&&<details className="hbz-card inventory-admin-tools"><summary>Admin · Verwaltung</summary><div className="inventory-launcher-actions"><button type="button" className="hbz-btn" onClick={()=>setView("stock")}>Einkaufs- und Verkaufspreise</button><button type="button" className="hbz-btn" onClick={()=>setPreviewOpen(true)}>Private Prüf- und Testansicht</button><button type="button" className="hbz-btn" onClick={downloadLegacyBackup}>Lokale Altdaten sichern</button></div><small>Testansicht verändert keine echten Bestände.</small></details>}
+      {!showPreview&&canPreview&&view==="home"&&<details className="hbz-card inventory-admin-tools"><summary>Admin · Verwaltung</summary><div className="inventory-launcher-actions"><button type="button" className="hbz-btn" onClick={()=>setView("stock")}>Einkaufs- und Verkaufspreise</button><button type="button" className="hbz-btn" onClick={()=>setView("labels")}>QR-Etiketten drucken</button><button type="button" className="hbz-btn" onClick={()=>setPreviewOpen(true)}>Private Prüf- und Testansicht</button><button type="button" className="hbz-btn" onClick={downloadLegacyBackup}>Lokale Altdaten sichern</button></div><small>Testansicht verändert keine echten Bestände.</small></details>}
       {!showPreview&&canBook&&view==="home"&&<p className="inventory-home-note">QR-Code scannen oder Artikel suchen. Gebucht wird erst nach Bestätigung von Menge und Kostenstelle.</p>}
       {showPreview && <aside className="hbz-card inventory-preview-notice" role="status">
         <strong>Vorschau · keine echten Buchungen</strong>
@@ -67,7 +68,7 @@ export default function InventoryLauncher({ currentUser = null, role = "mitarbei
         <a href="https://lagerverwaltung-testansicht-zaunschirm.wtdw4mv5y4.chatgpt.site" target="_blank" rel="noopener noreferrer">Lieferschein-Fototest in separater privater Ansicht öffnen</a>
       </aside>}
       {showPreview && <div className="inventory-launcher-actions" style={{marginBottom:12}}><button type="button" className={`hbz-btn ${catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(true)}>Inventurliste aus Fotos{inventory?` (${inventory.rows.length})`:''}</button><button type="button" className={`hbz-btn ${!catalogMode?'hbz-btn-primary':''}`} onClick={()=>setCatalogMode(false)}>Buchungs-Testansicht</button></div>}
-      {!showPreview ? (bookingView?<WarehouseCentral key={String(currentUser.id)} currentUser={currentUser} coreOnly compact activeTab={view} sharedCenter={bookingCenter} onCenterChange={setBookingCenter}/>:(!canBook||view==="stock")?<WarehouseCentralCatalog currentUser={currentUser}/>:null) : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <WarehouseBookingPreview key={String(currentUser.id)} currentUser={currentUser}/>}
+      {!showPreview ? (canPreview&&view==="labels"?<WarehouseLabelPanel key={String(currentUser.id)} currentUser={currentUser}/>:bookingView?<WarehouseCentral key={String(currentUser.id)} currentUser={currentUser} coreOnly compact activeTab={view} sharedCenter={bookingCenter} onCenterChange={setBookingCenter}/>:(!canBook||view==="stock")?<WarehouseCentralCatalog currentUser={currentUser}/>:null) : catalogMode ? <WarehousePhotoInventory data={inventory} onImport={updateInventory} onClear={()=>updateInventory(null)} /> : <WarehouseBookingPreview key={String(currentUser.id)} currentUser={currentUser}/>}
       <style>{`
         .inventory-launcher-head {
           display: flex;
