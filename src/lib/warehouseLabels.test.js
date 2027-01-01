@@ -44,3 +44,35 @@ describe("central warehouse labels",()=>{
    expect(warehouseLabelCsv([{...screw,name:"=malicious"}])).toContain('"\'=malicious"');
  });
 });
+
+import {warehouseLabelDescription,splitWarehouseStrips,warehouseStripWidth,warehouseStripMm,stripGap,drawWarehouseStrip} from "./warehouseLabels";
+describe("multiple labels on a continuous 24 mm tape",()=>{
+ it("describes known heads and threads without inventing unknown ones",()=>{
+   expect(warehouseLabelDescription({name:"TG-TK 8 × 160",category:"Schrauben / TG-TK"})).toBe("Tellerkopf · Teilgewinde");
+   expect(warehouseLabelDescription({name:"VG-ZK 8 × 300"})).toBe("Zylinderkopf · Vollgewinde");
+   expect(warehouseLabelDescription(screw)).toBe("Teilgewinde");
+   expect(warehouseLabelDescription({name:"TG-TK 8 × 50 Edelstahl A2",category:"Schrauben / TK - Gewinde offen"})).toBe("Tellerkopf · Gewinde offen");
+   expect(warehouseLabelDescription({name:"Terrassenschraube Edelstahl T-Kopf 4 × 40"})).toContain("Terrassenkopf");
+   expect(warehouseLabelDescription({name:"SFS WT-T 8,2 × 330"})).toBe("");
+ });
+ it("partitions without skipping or duplicating items and keeps every strip well below 500 mm",()=>{
+   const all=Array.from({length:284},(_,i)=>({id:i}));
+   for(const n of [2,3,4,5,6]){
+     const strips=splitWarehouseStrips(all,n);
+     expect(strips.flat()).toEqual(all);
+     expect(strips.every(s=>s.length<=n)).toBe(true);
+     expect(warehouseStripMm(n)).toBeLessThan(460);
+   }
+   expect(()=>splitWarehouseStrips(all,7)).toThrow();
+ });
+ it("places original-sized labels side by side and draws scissors marks only within the gap",()=>{
+   const draws=[],marks=[];
+   const canvas={width:0,height:0,getContext:()=>({fillStyle:"#fff",fillRect(...args){if(this.fillStyle==="#000")marks.push(args);},drawImage(source,x,y){draws.push([source,x,y]);}})};
+   const make=i=>({sku:i.sku,width:520,height:127});
+   drawWarehouseStrip(canvas,[screw,anchor,wood],make);
+   expect(canvas.width).toBe(warehouseStripWidth(3));expect(canvas.height).toBe(127);
+   expect(draws).toEqual([[make(screw),0,0],[make(anchor),520+stripGap,0],[make(wood),2*(520+stripGap),0]]);
+   expect(marks.length).toBeGreaterThan(0);
+   expect(marks.every(([x,y,w,h])=>[0,1].some(i=>x>=i*(520+stripGap)+520&&x+w<=(i+1)*(520+stripGap)))).toBe(true);
+ });
+});
