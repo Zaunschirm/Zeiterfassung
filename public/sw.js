@@ -27,6 +27,9 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
+        // A notification from Zeiterfassung must not navigate a separate app.
+        const path = new URL(client.url).pathname;
+        if (/^\/(lager-app|regie-app)(\/|$)/.test(path)) continue;
         if ("focus" in client) {
           client.navigate(url);
           return client.focus();

@@ -21,7 +21,7 @@ function getDisplayName(row) {
   );
 }
 
-export default function LoginPanel({ onLogin }) {
+export default function LoginPanel({ onLogin, appLabel = "Zeiterfassung" }) {
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -80,7 +80,7 @@ export default function LoginPanel({ onLogin }) {
 
           <div>
             <div className="login-logo-text-main">Holzbau Zaunschirm</div>
-            <div className="login-logo-text-sub">Zeiterfassung</div>
+            <div className="login-logo-text-sub">{appLabel}</div>
           </div>
         </div>
 
@@ -150,7 +150,7 @@ export default function LoginPanel({ onLogin }) {
 
         <div className="login-footer">
           <span>Holzbau Zaunschirm GmbH</span>
-          <span>Zeiterfassung</span>
+          <span>{appLabel}</span>
         </div>
       </div>
     </div>

@@ -1,0 +1,24 @@
+{
+  "id": "/lager-app/",
+  "name": "Holzbau Zaunschirm – Lagerverwaltung",
+  "short_name": "HZ Lager",
+  "start_url": "/lager-app/",
+  "scope": "/lager-app/",
+  "display": "standalone",
+  "background_color": "#f6eee4",
+  "theme_color": "#7b4a2d",
+  "icons": [
+    {
+      "src": "/lager-app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/lager-app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

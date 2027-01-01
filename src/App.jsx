@@ -18,6 +18,8 @@ import ProjectBilling from "./components/ProjectBilling.jsx";
 import InventoryLauncher from "./components/InventoryLauncher.jsx";
 import VehicleInventory from "./components/VehicleInventory.jsx";
 import AppUpdateNotice from "./components/AppUpdateNotice.jsx";
+import StandaloneModuleShell from "./components/StandaloneModuleShell.jsx";
+import { getStandaloneModule } from "./lib/standaloneModules";
 
 import { getSession, setSession, clearSession } from "./lib/session";
 import { APP_VERSION } from "./version";
@@ -60,7 +62,8 @@ function apiUrl(path) {
   return isLocalPreview ? `https://zeiterfassung-rho.vercel.app${path}` : path;
 }
 
-export default function App() {
+export default function App({ standaloneModule = null }) {
+  const standalone = getStandaloneModule(standaloneModule);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
@@ -83,6 +86,7 @@ export default function App() {
   const readOnly = isReadOnlyUser(currentUser);
   const isAdmin = String(role || currentUser?.role || "").toLowerCase() === "admin";
   useEffect(() => {
+    if (standalone) return undefined;
     let current = true;
     setVehicleInventoryAccess(null);
     if (loggedIn && currentUser?.id != null) {
@@ -97,7 +101,7 @@ export default function App() {
       })();
     }
     return () => { current = false; };
-  }, [loggedIn, currentUser?.id]);
+  }, [loggedIn, currentUser?.id, standalone]);
 
   const hasInventoryDecision = vehicleInventoryAccess?.employeeId === String(currentUser?.id);
   const canUseVehicleInventory = hasInventoryDecision && vehicleInventoryAccess.allowed;
@@ -165,12 +169,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (loggedIn && (location.pathname === "/" || location.pathname === "/login")) {
+    if (!standalone && loggedIn && (location.pathname === "/" || location.pathname === "/login")) {
       navigate(isAdmin ? "/dashboard" : "/zeiterfassung", { replace: true });
     }
-  }, [loggedIn, location.pathname, navigate, isAdmin]);
+  }, [loggedIn, location.pathname, navigate, isAdmin, standalone]);
 
   useEffect(() => {
+    if (standalone) return undefined;
     let cancelled = false;
 
     async function loadAppNotifications() {
@@ -203,7 +208,7 @@ export default function App() {
       window.removeEventListener("focus", loadAppNotifications);
       window.removeEventListener("hbz-app-notifications-changed", loadAppNotifications);
     };
-  }, [loggedIn, currentUser?.gateToken]);
+  }, [loggedIn, currentUser?.gateToken, standalone]);
 
   async function markAppNotificationsRead(ids) {
     const selectedIds = (Array.isArray(ids) ? ids : []).map((id) => String(id)).filter(Boolean);
@@ -230,6 +235,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (standalone) return undefined;
     let cancelled = false;
 
     async function loadPendingTimeOffRequests() {
@@ -289,7 +295,7 @@ export default function App() {
       cancelled = true;
       window.removeEventListener("hbz-time-off-requests-changed", loadPendingTimeOffRequests);
     };
-  }, [loggedIn, isAdmin]);
+  }, [loggedIn, isAdmin, standalone]);
 
   const handleLogin = async (user, persistent = false) => {
     if (!user) return;
@@ -324,6 +330,7 @@ export default function App() {
       console.error("[App] Session save error:", e);
     }
 
+    if (standalone) return;
     if (location.pathname === "/bus-inventar" && new URLSearchParams(location.search).has("w")) {
       navigate({ pathname: "/bus-inventar", search: location.search }, { replace: true });
     } else {
@@ -333,7 +340,7 @@ export default function App() {
 
   const handleLogout = () => {
     void fetch('/api/app-session', { method: 'DELETE' });
-    void supabase.auth.signOut();
+    void supabase.auth.signOut(standalone ? { scope: "local" } : undefined);
     setLoggedIn(false);
     setCurrentUser(null);
     setRole(null);
@@ -348,6 +355,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (standalone) return undefined;
     function isTyping(target) {
       if (!target) return false;
       const tag = target.tagName?.toLowerCase();
@@ -389,9 +397,15 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [location.pathname]);
+  }, [location.pathname, standalone]);
 
   if (sessionLoading) return <div className="app-root" role="status">Anmeldung wird geprüft…</div>;
+
+  if (standalone) {
+    return loggedIn
+      ? <StandaloneModuleShell moduleKey={standaloneModule} currentUser={currentUser} role={role} onLogout={handleLogout} />
+      : <div className="app-root"><LoginPanel onLogin={handleLogin} appLabel={standalone.label} /></div>;
+  }
 
   return (
     <div className="app-root">

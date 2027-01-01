@@ -4702,3 +4702,19 @@ html[data-desktop-view="desktop"] .project-directory-table { min-width: 1380px; 
 html[data-desktop-view="desktop"] .project-directory-table th { overflow-wrap: normal; }
 html[data-desktop-view="desktop"] .project-directory-table .hbz-btn { white-space: nowrap; }
 @media (max-width: 640px) { .desktop-view-toolbar { flex-wrap: wrap; padding: 8px; gap: 8px; } .desktop-view-toolbar strong span { display: none; } }
+
+
+/* Dedicated app shell: shared feature controls, no timekeeping navigation. */
+.standalone-module-header {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:10px; padding:10px 14px; background:var(--hbz-surface);
+  border:1px solid var(--hbz-border); border-radius:18px; box-shadow:var(--hbz-shadow-sm);
+}
+.standalone-module-brand, .standalone-module-account { display:flex; align-items:center; gap:10px; }
+.standalone-module-brand img { flex:none; border-radius:10px; }
+.standalone-module-account { flex-wrap:wrap; font-size:.88rem; color:var(--hbz-muted); }
+.standalone-module-header .app-title-main { font-size:clamp(.85rem,3.8vw,1.1rem); }
+.standalone-module-account .hbz-btn { min-height:40px; }
+@media(max-width:500px) { .standalone-module-header { padding:8px 10px; }
+  .standalone-module-account { width:100%; justify-content:space-between; }
+}

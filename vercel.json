@@ -63,6 +63,22 @@
       }
     },
     {
+      "src": "/lager-app/(index\\.html|manifest\\.webmanifest|sw\\.js|icon-192\\.png|icon-512\\.png)",
+      "dest": "/lager-app/$1"
+    },
+    {
+      "src": "/lager-app/?",
+      "dest": "/lager-app/index.html"
+    },
+    {
+      "src": "/regie-app/(index\\.html|manifest\\.webmanifest|sw\\.js|icon-192\\.png|icon-512\\.png)",
+      "dest": "/regie-app/$1"
+    },
+    {
+      "src": "/regie-app/?",
+      "dest": "/regie-app/index.html"
+    },
+    {
       "src": "/(.*)",
       "dest": "/index.html"
     }
