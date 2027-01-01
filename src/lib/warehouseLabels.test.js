@@ -6,11 +6,11 @@ const screw={id:"s",sku:"INV-001",name:"TG-SK 4,5 × 60 A2 Terrassenschraube Sen
 const anchor={id:"a",sku:"INV-034",name:"Fischer Fixanker FBN II 16/180 GS verzinkt (ca. 300 mm)",category:"Nägel, Klammern, Dübel & Anker / Fixanker FBN",stock:null};
 const wood={id:"w",sku:"INV-300",name:"Fichte KVH 6 × 14",category:"Holz",stock:10};
 function fakeCanvas(){
- let pixels;
+ let pixels;const printed=[];
  const canvas={width:0,height:0,getContext(){
    pixels=new Uint8ClampedArray(canvas.width*canvas.height*4).fill(255);
-   return {fillStyle:"#fff",fillRect(x,y,w,h){if(this.fillStyle==="#000")for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++){const p=(j*canvas.width+k)*4;pixels[p]=pixels[p+1]=pixels[p+2]=0;}},measureText(s){return {width:s.length*parseInt(this.font.match(/(\d+)px/)[1])*0.57};},fillText(){}};
- },pixels:()=>pixels};
+   return {fillStyle:"#fff",fillRect(x,y,w,h){if(this.fillStyle==="#000")for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++){const p=(j*canvas.width+k)*4;pixels[p]=pixels[p+1]=pixels[p+2]=0;}},measureText(s){return {width:s.length*parseInt(this.font.match(/(\d+)px/)[1])*0.57};},fillText(s){printed.push(s);}};
+ },pixels:()=>pixels,printed};
  return canvas;
 }
 describe("central warehouse labels",()=>{
@@ -22,6 +22,7 @@ describe("central warehouse labels",()=>{
      expect(labelSize.inkHeightMm).toBeLessThan(18);
      const result=jsQR(canvas.pixels(),canvas.width,canvas.height);
      expect(result?.data).toBe(i.sku);
+     expect(canvas.printed.join(" ")).not.toContain(i.sku);
      expect(findWarehouseItem([screw,anchor,wood],result.data)).toBe(i);
    }
  });
@@ -48,10 +49,10 @@ describe("central warehouse labels",()=>{
 import {warehouseLabelDescription,splitWarehouseStrips,warehouseStripWidth,warehouseStripMm,stripGap,drawWarehouseStrip} from "./warehouseLabels";
 describe("multiple labels on a continuous 24 mm tape",()=>{
  it("describes known heads and threads without inventing unknown ones",()=>{
-   expect(warehouseLabelDescription({name:"TG-TK 8 × 160",category:"Schrauben / TG-TK"})).toBe("Tellerkopf · Teilgewinde");
-   expect(warehouseLabelDescription({name:"VG-ZK 8 × 300"})).toBe("Zylinderkopf · Vollgewinde");
+   expect(warehouseLabelDescription({name:"TG-TK 8 × 160",category:"Schrauben / TG-TK"})).toBe("Teilgewinde · Tellerkopf");
+   expect(warehouseLabelDescription({name:"VG-ZK 8 × 300"})).toBe("Vollgewinde · Zylinderkopf");
    expect(warehouseLabelDescription(screw)).toBe("Teilgewinde");
-   expect(warehouseLabelDescription({name:"TG-TK 8 × 50 Edelstahl A2",category:"Schrauben / TK - Gewinde offen"})).toBe("Tellerkopf · Gewinde offen");
+   expect(warehouseLabelDescription({name:"TG-TK 8 × 50 Edelstahl A2",category:"Schrauben / TK - Gewinde offen"})).toBe("Gewinde offen · Tellerkopf");
    expect(warehouseLabelDescription({name:"Terrassenschraube Edelstahl T-Kopf 4 × 40"})).toContain("Terrassenkopf");
    expect(warehouseLabelDescription({name:"SFS WT-T 8,2 × 330"})).toBe("");
  });

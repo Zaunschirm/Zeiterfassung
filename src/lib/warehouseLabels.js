@@ -32,7 +32,7 @@ export function warehouseLabelDescription(item){
   if(match){
     const head={SK:"Senkkopf",TK:"Tellerkopf",ZK:"Zylinderkopf"}[match[2].toUpperCase()];
     const thread=/Gewinde offen/i.test(category)?"Gewinde offen":match[1].toUpperCase()==="TG"?"Teilgewinde":"Vollgewinde";
-    return [head,thread].filter(word=>!name.toLowerCase().includes(word.toLowerCase())).join(" · ");
+    return [thread,head].filter(word=>!name.toLowerCase().includes(word.toLowerCase())).join(" · ");
   }
   if(/Terrassenschraube/i.test(name)&&/\bT-Kopf\b/i.test(name))return "Terrassenkopf (T-Kopf)";
   return "";
@@ -70,13 +70,13 @@ export function drawWarehouseLabel(canvas,item){
     if(line)lines.push(line);
     return lines;
   }
-  let px=26, lines=[];
-  for(;px>=15;px--){ctx.font="700 "+px+"px Arial, sans-serif";lines=[...wrap(title),...wrap(description)];if(lines.length*(px+2)<=94)break;}
-  if(lines.length*(Math.max(px,15)+2)>94)throw new Error("Artikelbezeichnung ist zu lang. Bitte Artikelnummer "+code+" im Lager prüfen.");
+  let px=30, lines=[];
+  for(;px>=15;px--){ctx.font="700 "+px+"px Arial, sans-serif";lines=[...wrap(title),...wrap(description)];if(lines.length*(px+2)<=115)break;}
+  if(lines.length*(Math.max(px,15)+2)>115)throw new Error("Artikelbezeichnung ist zu lang. Bitte Artikelnummer "+code+" im Lager prüfen.");
   px=Math.max(px,15);ctx.font="700 "+px+"px Arial, sans-serif";ctx.textBaseline="top";
-  const step=px+2, start=Math.max(2,Math.floor((canvas.height-lines.length*step-24)/2));
+  const step=px+2, start=Math.max(2,Math.floor((canvas.height-lines.length*step)/2));
   lines.forEach((s,i)=>ctx.fillText(s,x,start+i*step));
-  ctx.font="600 20px Arial, sans-serif";ctx.fillText(code,x,start+lines.length*step+4,width);
+  // The SKU remains exclusively inside the QR payload, not printed as text.
   return canvas;
 }
 export function warehouseLabelCsv(items){
